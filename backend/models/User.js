@@ -1,5 +1,6 @@
 import mongoose, {mongo, Mongoose} from "mongoose";
 import bcrypt from "bcryptjs";
+import { SYSTEM_ROLES } from "../config/permissions.js";
 
 const userSchema = new mongoose.Schema({
     // organizationName: {
@@ -42,27 +43,68 @@ const userSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: "Organization",
         required: true,
-    }
+    },
+
+    //system-wide role, separate from organization roles
+    systemRole: {
+        type: String,
+        enum: Object.values(SYSTEM_ROLES),
+        default: SYSTEM_ROLES.USER,
+    },
+
+    //whether the account is allowed to access the system
+    active: {
+        type: Boolean,
+        default: true,
+    },
+
+    // Optional job title displayed on the user's profile
+    jobTitle: {
+        type: String,
+        trim: true,
+        default: "",
+        maxlength: 100,
+    },
+
+    lastLoginAt: {
+        type: Date,
+        default: null,
+    },
+
 }, {timestamps: true});
 
-//password hashing
-userSchema.pre('save', async function (next) {
+//hash the password whenever it is created or changed
+userSchema.pre("save", async function () {
 
-    //if the password is not being updated we don't want to has it again
-    if(!this.isModified("passwordHash")) return next();
+    if (!this.isModified("passwordHash")) {
+        return;
+    }
 
     const salt = await bcrypt.genSalt(10);
 
-    //hash the password field before saving it
-    //salts the password to protect user data
-    this.passwordHash = await bcrypt.hash(this.passwordHash, salt);
-    
+    this.passwordHash = await bcrypt.hash(
+        this.passwordHash,
+        salt
+    );
 });
 
-userSchema.methods.comparePassword = async function (userPassword) {
-    return await bcrypt.compare(userPassword, this.passwordHash);
+//compare a submitted password with the stored hash
+userSchema.methods.comparePassword = async function (password) {
 
+    return await bcrypt.compare(
+        password,
+        this.passwordHash
+    );
 };
+
+//prevent password hashes from appearing in JSON responses
+userSchema.set("toJSON", {
+    transform: function (doc, ret) {
+        delete ret.passwordHash;
+        delete ret.__v;
+        return ret;
+    },
+});
 
 const User = mongoose.model('User', userSchema);
 
