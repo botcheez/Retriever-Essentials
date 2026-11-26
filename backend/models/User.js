@@ -34,7 +34,7 @@ const userSchema = new mongoose.Schema({
 
     profilePicture: {
         type: String,
-        unique: true,
+        default: null,
     },
 
     //this references the organization the user belongs to
