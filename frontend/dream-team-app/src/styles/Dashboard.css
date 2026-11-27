@@ -292,3 +292,39 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================
+   SIDEBAR ROLE AND ORGANIZATION INFORMATION
+   ============================================ */
+
+.sidebar-role {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fdb515;
+  margin: 4px 0;
+}
+
+.sidebar-organization {
+  font-size: 12px;
+  opacity: 0.7;
+  margin: 0 0 20px;
+  overflow-wrap: anywhere;
+}
+
+
+/* ============================================
+   SIDEBAR NAVIGATION GROUPS
+   ============================================ */
+
+.sidebar-section {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  opacity: 0.6;
+  margin: 22px 0 8px;
+}
+
+.dashboard-content {
+  min-width: 0;
+}

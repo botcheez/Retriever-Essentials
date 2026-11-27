@@ -60,3 +60,30 @@ export function post(path, body) {
 export function upload(path, formData) {
   return request(path, { method: "POST", body: formData });
 }
+
+// Update specific fields of an existing resource.
+export function patch(path, body = {}) {
+  return request(path, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// Replace an existing resource with updated information.
+export function put(path, body) {
+  return request(path, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// Delete a resource from the backend.
+export function remove(path, body) {
+  return request(path, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}

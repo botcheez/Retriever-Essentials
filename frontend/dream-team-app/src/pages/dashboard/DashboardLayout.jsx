@@ -1,40 +1,155 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import {
+  NavLink,
+  Outlet,
+  useNavigate,
+} from "react-router-dom";
+
 import { useAuth } from "../../context/AuthContext";
-import "../../styles/Dashboard.css"
+import "../../styles/Dashboard.css";
+
 
 // The frame around every dashboard page.
 function DashboardLayout() {
 
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+
+  // Retrieve account information and permission helpers
+  // from the shared authentication context.
+  const {
+    user,
+    logout,
+    isSystemAdmin,
+    hasPermission,
+  } = useAuth();
+
+
+  // ============================================
+  // SESSION MANAGEMENT
+  // ============================================
 
   function handleLogout() {
+
     logout();
+
     navigate("/login");
   }
 
+
+  // Convert internal role identifiers into readable labels.
+  function formatRole(role) {
+
+    const labels = {
+      system_admin: "System Administrator",
+      org_lead: "Organization Lead",
+      staff: "Staff",
+      viewer: "Viewer",
+    };
+
+    return labels[role] || "Member";
+  }
+
+
+  // ============================================
+  // DASHBOARD NAVIGATION AND PAGE LAYOUT
+  // ============================================
+
   return (
+
     <div className="dashboard">
 
       <nav className="sidebar">
 
         <h2>Retriever Essentials</h2>
 
+
+        {/* Current account information */}
         <p className="sidebar-user">
-          {user?.email}
+
+          {user?.firstName
+            ? `${user.firstName} ${user.lastName || ""}`
+            : user?.email}
+
         </p>
+
+        <p className="sidebar-role">
+          {formatRole(user?.role)}
+        </p>
+
+        <p className="sidebar-organization">
+
+          {isSystemAdmin
+            ? "System-wide Access"
+            : user?.organization?.displayName ||
+              user?.organization?.name}
+
+        </p>
+
+
+        {/* General dashboard navigation */}
+        <span className="sidebar-section">
+          WORKSPACE
+        </span>
 
         <NavLink to="/dashboard" end>
           Home
         </NavLink>
 
-        <NavLink to="/dashboard/uploads">
-          Uploads
-        </NavLink>
 
-        <NavLink to="/dashboard/visuals">
-          Visuals
-        </NavLink>
+        {/* Users must have data access to view datasets */}
+        {hasPermission("data:view") && (
+
+          <NavLink to="/dashboard/uploads">
+            Uploads
+          </NavLink>
+
+        )}
+
+
+        {/* Visualization access */}
+        {hasPermission("visualization:view") && (
+
+          <NavLink to="/dashboard/visuals">
+            Visuals
+          </NavLink>
+
+        )}
+
+
+        {/* Administrative navigation */}
+        {(isSystemAdmin ||
+          hasPermission("activity:view")) && (
+
+          <span className="sidebar-section">
+            MANAGEMENT
+          </span>
+
+        )}
+
+
+        {/* Organization management is system-wide */}
+        {isSystemAdmin && (
+
+          <NavLink to="/dashboard/organizations">
+            Organizations
+          </NavLink>
+
+        )}
+
+
+        {/* Organization and system activity history */}
+        {hasPermission("activity:view") && (
+
+          <NavLink to="/dashboard/activity">
+            Activity History
+          </NavLink>
+
+        )}
+
+
+        {/* Account navigation */}
+        <span className="sidebar-section">
+          ACCOUNT
+        </span>
 
         <NavLink to="/dashboard/profile">
           Profile
@@ -50,8 +165,12 @@ function DashboardLayout() {
 
       </nav>
 
+
+      {/* The selected dashboard page appears here */}
       <main className="dashboard-content">
+
         <Outlet />
+
       </main>
 
     </div>

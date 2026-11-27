@@ -10,6 +10,12 @@ import Settings from "./pages/dashboard/Settings";
 import Visuals from "./pages/dashboard/Visuals";
 import Overview from "./pages/dashboard/Overview";
 import DashboardHome from "./pages/dashboard/DashboardHome";
+// Permission-based route protection --NEW
+import PermissionRoute from "./components/PermissionRoute";
+
+// Administrative dashboard pages -- NEW
+import Organizations from "./pages/dashboard/Organizations";
+import Activity from "./pages/dashboard/Activity";
 
 // BrowserRouter turns on URL-based routing for everything inside it.
 // Routes looks at the current URL and shows the first Route that matches.
@@ -32,8 +38,10 @@ function App() {
               <Route index element={<Overview />} />
               <Route path="profile" element={<Profile />} />
               <Route path="settings" element={<Settings />} />
-              <Route path="visuals" element={<Visuals />} />
-              <Route path="uploads" element={<DashboardHome />} />
+              <Route path="visuals" element={<PermissionRoute permission="visualization:view"><Visuals /></PermissionRoute>} />
+              <Route path="uploads" element={<PermissionRoute permission="data:view"><DashboardHome /></PermissionRoute>} />
+              <Route path="organizations" element={<PermissionRoute adminOnly><Organizations /></PermissionRoute>} />
+              <Route path="activity" element={<PermissionRoute permission="activity:view"><Activity /></PermissionRoute>} />
             </Route>
           </Route>
 

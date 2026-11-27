@@ -1,210 +1,201 @@
 import express from "express";
-import User from "../models/User.js";
-import Organization from "../models/Organization.js";
 import jwt from "jsonwebtoken";
+
+import User from "../models/User.js";
+import Membership from "../models/Membership.js";
+
 import protectRoute from "../middleware/auth.middleware.js";
+
+import {
+    SYSTEM_ROLES,
+    PERMISSIONS,
+    getEffectivePermissions,
+} from "../config/permissions.js";
 
 const router = express.Router();
 
 
-//generate jwt token
+// Generate an authentication token
 const generateToken = (userId) => {
+
     return jwt.sign(
         { userId },
         process.env.JWT_SECRET,
-        { expiresIn: "30d" }
+        { expiresIn: "1d" }
     );
 };
 
 
-//register route
+// Format user information returned to the frontend
+function formatUser(user, membership = null) {
+
+    const isSystemAdmin =
+        user.systemRole === SYSTEM_ROLES.ADMIN;
+
+    return {
+
+        _id: user._id,
+
+        firstName: user.firstName,
+        lastName: user.lastName,
+
+        email: user.email,
+        phone: user.phone,
+
+        profilePicture: user.profilePicture,
+        jobTitle: user.jobTitle,
+
+        organization: user.organization,
+
+        systemRole: user.systemRole,
+
+        role: isSystemAdmin
+            ? SYSTEM_ROLES.ADMIN
+            : membership?.role || null,
+
+        permissions: isSystemAdmin
+            ? Object.values(PERMISSIONS)
+            : getEffectivePermissions(membership),
+
+        active: user.active,
+        lastLoginAt: user.lastLoginAt,
+
+    };
+}
+
+
+// Temporarily disable unrestricted registration
 router.post("/register", async (req, res) => {
 
-    try {
-
-        const {
-            email,
-            phone,
-            organization,
-            password,
-            profilePicture
-        } = req.body;
-
-
-        //check required fields
-        if (!email || !phone || !organization || !password) {
-            return res.status(400).json({
-                message: "Email, phone, organization, and password are required"
-            });
-        }
-
-
-        //same password rule as User model
-        if (password.length < 9) {
-            return res.status(400).json({
-                message: "Password must be at least 9 characters long"
-            });
-        }
-
-
-        //check if email already exists
-        const existingEmail = await User.findOne({
-            email: email.trim().toLowerCase()
-        });
-
-        if (existingEmail) {
-            return res.status(400).json({
-                message: "An account with this email already exists"
-            });
-        }
-
-
-        //check if phone already exists
-        const existingPhone = await User.findOne({ phone });
-
-        if (existingPhone) {
-            return res.status(400).json({
-                message: "An account with this phone number already exists"
-            });
-        }
-
-
-        //find the organization entered by the user
-        const foundOrganization = await Organization.findOne({
-            name: organization.trim().toLowerCase()
-        });
-
-
-        if (!foundOrganization) {
-            return res.status(404).json({
-                message: "Organization not found"
-            });
-        }
-
-
-        //create the user
-        const userData = {
-            email: email.trim().toLowerCase(),
-            phone,
-            organization: foundOrganization._id,
-            passwordHash: password
-        };
-
-
-        //only include profilePicture if one was provided
-        if (profilePicture) {
-            userData.profilePicture = profilePicture;
-        }
-
-
-        const user = await User.create(userData);
-
-        const token = generateToken(user._id);
-
-
-        return res.status(201).json({
-            message: "Account created successfully",
-
-            token,
-
-            user: {
-                _id: user._id,
-                email: user.email,
-                phone: user.phone,
-                organization: {
-                    _id: foundOrganization._id,
-                    name: foundOrganization.name
-                }
-            }
-        });
-
-    }
-
-    catch (error) {
-
-        console.log("Registration error:", error);
-
-        return res.status(500).json({
-            message: "Failed to create account",
-            error: error.message
-        });
-    }
+    return res.status(403).json({
+        message:
+            "Registration requires an organization invitation. " +
+            "Please contact your administrator.",
+    });
 });
 
 
-//login route
+// Login
 router.post("/login", async (req, res) => {
 
     try {
 
         const { email, password } = req.body;
 
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !email.trim() ||
+            !password
+        ) {
 
-        if (!email || !password) {
             return res.status(400).json({
-                message: "Email and password are required"
+                message: "Email and password are required",
             });
         }
-
 
         const user = await User.findOne({
-            email: email.trim().toLowerCase()
-        }).populate("organization", "name description active");
-
+            email: email.trim().toLowerCase(),
+        }).populate(
+            "organization",
+            "name displayName description active"
+        );
 
         if (!user) {
+
             return res.status(401).json({
-                message: "Invalid email or password"
+                message: "Invalid email or password",
             });
         }
 
-
-        const passwordMatches = await user.comparePassword(password);
-
+        const passwordMatches =
+            await user.comparePassword(password);
 
         if (!passwordMatches) {
+
             return res.status(401).json({
-                message: "Invalid email or password"
+                message: "Invalid email or password",
             });
         }
 
+        if (user.active === false) {
+
+            return res.status(403).json({
+                message: "Your account is inactive",
+            });
+        }
+
+        const isSystemAdmin =
+            user.systemRole === SYSTEM_ROLES.ADMIN;
+
+        let membership = null;
+
+        if (!isSystemAdmin) {
+
+            if (
+                !user.organization ||
+                !user.organization.active
+            ) {
+
+                return res.status(403).json({
+                    message: "No active organization",
+                });
+            }
+
+            membership = await Membership.findOne({
+                user: user._id,
+                organization: user.organization._id,
+                status: "active",
+            });
+
+            if (!membership) {
+
+                return res.status(403).json({
+                    message:
+                        "Your organization membership is not approved",
+                });
+            }
+        }
+
+        // Record the successful login
+        user.lastLoginAt = new Date();
+
+        await user.save();
 
         const token = generateToken(user._id);
 
-
         return res.status(200).json({
+
             message: "Login successful",
 
             token,
 
-            user: {
-                _id: user._id,
-                email: user.email,
-                phone: user.phone,
-                profilePicture: user.profilePicture,
-                organization: user.organization
-            }
+            user: formatUser(user, membership),
+
         });
 
     }
-
     catch (error) {
 
-        console.log("Login error:", error);
+        console.error("Login error:", error.message);
 
         return res.status(500).json({
             message: "Failed to login",
-            error: error.message
         });
     }
 });
 
 
-//get current logged in user
+// Get current authenticated user
 router.get("/me", protectRoute, async (req, res) => {
 
     return res.status(200).json({
-        user: req.user
+
+        user: formatUser(
+            req.user,
+            req.membership
+        ),
+
     });
 });
 
