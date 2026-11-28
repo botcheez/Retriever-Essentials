@@ -5,10 +5,13 @@ import User from "../models/User.js";
 import Membership from "../models/Membership.js";
 
 import protectRoute from "../middleware/auth.middleware.js";
+import Organization from "../models/Organization.js";
+import { logActivity } from "../utils/activityLogger.js";
 
 import {
     SYSTEM_ROLES,
     PERMISSIONS,
+    ORGANIZATION_ROLES,
     getEffectivePermissions,
 } from "../config/permissions.js";
 
@@ -64,14 +67,161 @@ function formatUser(user, membership = null) {
 }
 
 
-// Temporarily disable unrestricted registration
+// ============================================
+// REGISTER NEW USER
+// ============================================
+
+// New accounts require organization approval before
+// they can access the dashboard or organization data.
 router.post("/register", async (req, res) => {
 
-    return res.status(403).json({
-        message:
-            "Registration requires an organization invitation. " +
-            "Please contact your administrator.",
-    });
+    let createdUser = null;
+    let createdMembership = null;
+
+    try {
+
+        const {
+            firstName,
+            lastName,
+            email,
+            phone,
+            organization,
+            password,
+        } = req.body;
+
+        // Validate required registration information
+        const requiredFields = [
+            firstName, lastName, email, phone, organization, password,
+        ];
+
+        if (requiredFields.some(value =>
+            typeof value !== "string" || !value.trim()
+        )) {
+            return res.status(400).json({
+                message: "All registration fields are required",
+            });
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+            return res.status(400).json({
+                message: "Enter a valid email address",
+            });
+        }
+
+        if (!/^[0-9()+\-\s]{7,}$/.test(phone.trim())) {
+            return res.status(400).json({
+                message: "Enter a valid phone number",
+            });
+        }
+
+        if (password.length < 9 || Buffer.byteLength(password, "utf8") > 72) {
+            return res.status(400).json({
+                message: "Password must contain at least 9 characters and no more than 72 bytes",
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // Prevent duplicate email addresses or phone numbers
+        const existingUser = await User.findOne({
+            $or: [
+                { email: normalizedEmail },
+                { phone: phone.trim() },
+            ],
+        });
+
+        if (existingUser) {
+            return res.status(409).json({
+                message: "An account with this email or phone already exists",
+            });
+        }
+
+        // Find an active organization matching the supplied name
+        const selectedOrganization = await Organization.findOne({
+            name: organization.trim().toLowerCase(),
+            active: true,
+        });
+
+        if (!selectedOrganization) {
+            return res.status(400).json({
+                message: "Active organization not found",
+            });
+        }
+
+        // Create a regular account.
+        // The client cannot select an administrative role.
+        createdUser = await User.create({
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            email: normalizedEmail,
+            phone: phone.trim(),
+            passwordHash: password,
+            organization: selectedOrganization._id,
+            systemRole: SYSTEM_ROLES.USER,
+            active: true,
+        });
+
+        // Create a pending membership with the lowest default role
+        createdMembership = await Membership.create({
+            user: createdUser._id,
+            organization: selectedOrganization._id,
+            role: ORGANIZATION_ROLES.VIEWER,
+            status: "pending",
+        });
+
+        // Record the registration request
+        try {
+            await logActivity({
+                actor: createdUser._id,
+                organization: selectedOrganization._id,
+                action: "MEMBERSHIP_REQUESTED",
+                category: "membership",
+                description: `${normalizedEmail} requested organization access`,
+                targetId: createdMembership._id,
+                targetType: "Membership",
+            });
+        }
+        catch (error) {
+            console.error("Registration activity logging failed:", error.message);
+        }
+
+        // Do not issue an authentication token until membership is approved
+        return res.status(201).json({
+            message: "Account created. Your organization must approve your membership before you can log in.",
+            pendingApproval: true,
+        });
+
+    }
+    catch (error) {
+
+        // Attempt to remove an incomplete account if membership creation failed
+        if (createdUser && !createdMembership) {
+            try {
+                await User.deleteOne({ _id: createdUser._id });
+            }
+            catch (cleanupError) {
+                console.error("Registration cleanup failed:", cleanupError.message);
+            }
+        }
+
+        if (error.code === 11000) {
+            return res.status(409).json({
+                message: "An account with these details already exists",
+            });
+        }
+
+        if (error.name === "ValidationError") {
+            return res.status(400).json({
+                message: error.message,
+            });
+        }
+
+        console.error("Registration error:", error.message);
+
+        return res.status(500).json({
+            message: "Failed to create account",
+        });
+    }
 });
 
 

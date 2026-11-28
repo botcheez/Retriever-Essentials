@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext";
 import { post } from "../api";
 
 import Input from "../components/Input";
@@ -9,11 +9,13 @@ import Button from "../components/Button";
 function Register() {
 
   const navigate = useNavigate();
-  const { login } = useAuth();
+  // const { login } = useAuth();
 
   const [loading, setLoading] = useState(false);
 
   const [form, setForm] = useState({
+    firstName: "",
+    lastName: "",
     email: "",
     phone: "",
     organization: "",
@@ -47,17 +49,20 @@ function Register() {
 
       try {
 
-          const data = await post("/auth/register", {
-              email: form.email,
-              phone: form.phone,
-              organization: form.organization,
-              password: form.password
-          });
+        // Register the account and request organization membership
+        const data = await post("/auth/register", {
+            firstName: form.firstName,
+            lastName: form.lastName,
+            email: form.email,
+            phone: form.phone,
+            organization: form.organization,
+            password: form.password,
+        });
 
-          //registration also logs the new user in
-          login(data.user, data.token);
+        // New accounts must be approved before they can log in
+        window.alert(data.message);
 
-          navigate("/dashboard");
+        navigate("/login");
 
       }
 
@@ -77,8 +82,12 @@ function Register() {
     <div className="login-page">
       <h1>Retriever Essentials</h1>
       <h2>Create an account</h2>
+      <p>Your organization must approve your membership before you can access the dashboard.</p>
 
       <form onSubmit={handleSubmit}>
+        {/* Personal account information */}
+        <Input label="First Name" type="text" name="firstName" value={form.firstName} onChange={handleChange} required />
+        <Input label="Last Name" type="text" name="lastName" value={form.lastName} onChange={handleChange} required />
         <Input label="Email" type="email" name="email" value={form.email} onChange={handleChange} required />
         <Input label="Phone" type="tel" name="phone" value={form.phone} onChange={handleChange} required />
         <Input label="Organization" type="text" name="organization" value={form.organization} onChange={handleChange} required />

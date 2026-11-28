@@ -117,7 +117,7 @@ function DashboardLayout() {
 
         {/* Administrative navigation */}
         {(isSystemAdmin ||
-          hasPermission("activity:view")) && (
+          hasPermission("activity:view") || hasPermission("members:view")) && (
 
           <span className="sidebar-section">
             MANAGEMENT
@@ -133,6 +133,11 @@ function DashboardLayout() {
             Organizations
           </NavLink>
 
+        )}
+
+        {/* Organization membership and role management */}
+          {hasPermission("members:view") && (
+            <NavLink to="/dashboard/members">Members</NavLink>
         )}
 
 

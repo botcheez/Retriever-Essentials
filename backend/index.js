@@ -7,6 +7,7 @@ import authRoutes from "./routes/authRoutes.js";
 import organizationRoutes from "./routes/organizationRoutes.js";
 import dataRoutes from "./routes/dataRoutes.js";
 import activityRoutes from "./routes/activityRoutes.js";
+import membershipRoutes from "./routes/membershipRoutes.js";
 
 import { connectDB } from "./lib/db.js";
 
@@ -29,6 +30,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/organization', organizationRoutes);
 app.use('/api/data', dataRoutes);
 app.use("/api/activity", activityRoutes);
+app.use("/api/membership", membershipRoutes);
 
 //start the server and connect to mongoDB
 const startServer = async () => {

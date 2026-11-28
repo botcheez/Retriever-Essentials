@@ -402,3 +402,52 @@
   }
 
 }
+
+/* ============================================
+   MEMBER MANAGEMENT AND CUSTOM PERMISSIONS
+   ============================================ */
+
+.management-status.revoked {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.management-wide-modal {
+  max-width: 720px;
+}
+
+.management-muted {
+  font-size: 13px;
+  color: var(--management-muted);
+}
+
+.management-permission-list {
+  border: 1px solid var(--management-border);
+  border-radius: 8px;
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.management-modal label.management-permission-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border-bottom: 1px solid var(--management-border);
+  font-size: 13px;
+}
+
+.management-permission-row:last-child {
+  border-bottom: none;
+}
+
+.management-permission-row span {
+  text-transform: capitalize;
+}
+
+.management-permission-row select {
+  min-width: 140px;
+  font-size: 13px;
+}

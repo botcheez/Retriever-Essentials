@@ -4,7 +4,7 @@ import { get } from "../../api";
 
 function Profile() {
 
-  const { user } = useAuth();
+  const { user, isSystemAdmin } = useAuth();
 
   const [records, setRecords] = useState([]);
   const [uploads, setUploads] = useState([]);
@@ -98,7 +98,66 @@ function Profile() {
 
   return (
     <div>
+      {/* Personal account information */}
+      <section className="dashboard-card">
 
+        <h2>Personal Profile</h2>
+
+        <div className="profile-information">
+
+          <div className="profile-avatar">
+            {user?.firstName?.charAt(0)?.toUpperCase() ||
+              user?.email?.charAt(0)?.toUpperCase() || "U"}
+          </div>
+
+          <div>
+            <h2>
+              {`${user?.firstName || ""} ${user?.lastName || ""}`.trim() ||
+                user?.email}
+            </h2>
+
+            <p>{user?.jobTitle || "Organization Member"}</p>
+          </div>
+
+        </div>
+
+        <div className="profile-details-grid">
+
+          <div>
+            <strong>Email</strong>
+            <p>{user?.email}</p>
+          </div>
+
+          <div>
+            <strong>Phone</strong>
+            <p>{user?.phone || "Not provided"}</p>
+          </div>
+
+          <div>
+            <strong>Organization</strong>
+            <p>{user?.organization?.displayName || user?.organization?.name || "None"}</p>
+          </div>
+
+          <div>
+            <strong>Account Role</strong>
+            <p>{isSystemAdmin ? "System Administrator" :
+              user?.role === "org_lead" ? "Organization Lead" :
+              user?.role === "staff" ? "Staff" : "Viewer"}</p>
+          </div>
+
+          <div>
+            <strong>Account Status</strong>
+            <p>{user?.active === false ? "Inactive" : "Active"}</p>
+          </div>
+
+          <div>
+            <strong>Last Login</strong>
+            <p>{user?.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : "Unavailable"}</p>
+          </div>
+
+        </div>
+
+      </section>
       <div className="overview-header">
 
         <h1>

@@ -16,6 +16,7 @@ import PermissionRoute from "./components/PermissionRoute";
 // Administrative dashboard pages -- NEW
 import Organizations from "./pages/dashboard/Organizations";
 import Activity from "./pages/dashboard/Activity";
+import Members from "./pages/dashboard/Members";
 
 // BrowserRouter turns on URL-based routing for everything inside it.
 // Routes looks at the current URL and shows the first Route that matches.
@@ -42,6 +43,7 @@ function App() {
               <Route path="uploads" element={<PermissionRoute permission="data:view"><DashboardHome /></PermissionRoute>} />
               <Route path="organizations" element={<PermissionRoute adminOnly><Organizations /></PermissionRoute>} />
               <Route path="activity" element={<PermissionRoute permission="activity:view"><Activity /></PermissionRoute>} />
+              <Route path="members" element={<PermissionRoute permission="members:view"><Members /></PermissionRoute>} />
             </Route>
           </Route>
 
