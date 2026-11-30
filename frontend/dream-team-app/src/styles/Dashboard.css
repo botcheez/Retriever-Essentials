@@ -26,15 +26,25 @@
 }
 
 .sidebar {
-  width: 240px;
-  min-height: 100vh;
-  background: var(--umbc-black);
-  padding: 28px 18px;
-  display: flex;
-  flex-direction: column;
-  position: fixed;
-  left: 0;
-  top: 0;
+    width: 240px;
+    height: 100vh;
+    height: 100dvh;
+    background: var(--umbc-black);
+    padding: 28px 18px;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 0;
+    top: 0;
+
+    /* Allow scrolling on smaller screens */
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-sizing: border-box;
+
+    /* Scrollbar appearance */
+    scrollbar-width: thin;
+    scrollbar-color: #555555 transparent;
 }
 
 .sidebar h2 {
@@ -390,4 +400,32 @@
   .profile-details-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Prevent sidebar elements from shrinking on smaller screens */
+.sidebar > * {
+    flex-shrink: 0;
+}
+
+/* Sidebar scrollbar styling */
+.sidebar {
+    scrollbar-width: thin;
+    scrollbar-color: #555555 transparent;
+}
+
+.sidebar::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+    background: #555555;
+    border-radius: 6px;
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover {
+    background: #fdb515;
 }

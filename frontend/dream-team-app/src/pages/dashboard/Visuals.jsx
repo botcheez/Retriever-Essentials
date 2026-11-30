@@ -34,7 +34,7 @@ const VISUALIZATION_OPTIONS = [
   },
 ];
 
-const Visuals = () => {
+const Visuals = ({ embedded = false }) => {
   // STATE MANAGEMENT
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -460,8 +460,9 @@ const Visuals = () => {
 
   return (
     <div style={{ padding: "20px" }}>
-      <h2>Retriever Essentials - Analytics Dashboard</h2>
-
+      {!embedded && (
+        <h2>Retriever Essentials - Analytics Dashboard</h2>
+      )}
       {/* ACCESS SCOPE BADGE */}
       <div style={{ marginBottom: "18px" }}>
         {isAdmin ? (

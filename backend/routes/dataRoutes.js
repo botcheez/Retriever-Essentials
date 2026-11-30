@@ -8,6 +8,7 @@ import { PERMISSIONS } from "../config/permissions.js";
 import Data from "../models/Data.js";
 import Upload from "../models/Upload.js";
 import protectRoute from "../middleware/auth.middleware.js";
+import { logActivity } from "../utils/activityLogger.js";
 
 const router = express.Router();
 
@@ -260,6 +261,27 @@ router.post(
     } catch (error) {
       console.log("Upload error:", error);
 
+
+    // Record successful standard uploads for activity history
+    // and the automatic feedback system.
+
+    try {
+
+        await logActivity({
+            actor: req.user._id,
+            organization: req.user.organization._id,
+            action: "DATA_UPLOADED",
+            category: "data",
+            description: `Uploaded standard dataset: ${req.file.originalname}`,
+            targetType: "Upload"
+        });
+
+    }
+    catch (error) {
+
+        console.error("Upload activity logging error:", error);
+    }
+
       return res.status(500).json({
         message: "Failed to process uploaded file",
         error: error.message,
@@ -280,7 +302,15 @@ router.get("/", protectRoute, requireDataPermission(PERMISSIONS.DATA_VIEW), asyn
     const isAdmin = req.isSystemAdmin;
 
     // Admin queries all records; standard organizations are locked to their own org ID
-    const query = isAdmin ? {} : { organization: req.user.organization._id };
+    // Existing basic needs charts use the standard data structure.
+    // Custom datasets are handled by the universal dataset API.
+    const query = {
+        ...(isAdmin
+            ? {}
+            : { organization: req.user.organization._id }),
+
+        schemaType: { $ne: "custom" }
+    };
 
     const records = await Data.find(query)
       .populate("organization", "name")

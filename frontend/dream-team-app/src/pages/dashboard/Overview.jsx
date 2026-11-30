@@ -1,213 +1,349 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import {
+    Building2,
+    Database,
+    FileSpreadsheet,
+    Users,
+    BarChart3,
+    BookOpen,
+    UploadCloud,
+    Activity
+} from "lucide-react";
+
 import { useAuth } from "../../context/AuthContext";
 import { get } from "../../api";
+import PinnedVisualizations from "../../components/PinnedVisualizations";
+
+import "../../styles/Workspace.css";
 
 function Overview() {
 
-  const { user } = useAuth();
+    const { user, isSystemAdmin, hasPermission } = useAuth();
 
-  const [records, setRecords] = useState([]);
-  const [uploads, setUploads] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+    const [overview, setOverview] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
-  useEffect(() => {
+    // ============================================
+    // LOAD DASHBOARD INFORMATION
+    // ============================================
 
-    async function loadOverview() {
+    useEffect(() => {
 
-      try {
+        async function loadOverview() {
 
-        setLoading(true);
-        setError("");
+            try {
 
-        const [dataResult, uploadResult] = await Promise.all([
-          get("/data"),
-          get("/data/uploads")
-        ]);
+                const result = await get("/overview");
+                setOverview(result);
 
-        setRecords(dataResult.data || []);
-        setUploads(uploadResult.uploads || []);
+            }
+            catch (error) {
 
-      }
+                setError(error.message);
 
-      catch (err) {
+            }
+            finally {
 
-        console.log("Error loading overview:", err);
-        setError(err.message);
+                setLoading(false);
+            }
+        }
 
-      }
+        loadOverview();
 
-      finally {
-        setLoading(false);
-      }
+    }, []);
+
+    if (loading) {
+        return <p>Loading dashboard...</p>;
     }
 
-    loadOverview();
+    if (error) {
+        return <div className="workspace-alert error">{error}</div>;
+    }
 
-  }, []);
+    const statistics = overview?.statistics || {};
 
+    const cards = [
 
-  const totalRecords = records.length;
+        {
+            label: "Organizations",
+            value: isSystemAdmin ? statistics.organizations : null,
+            icon: Building2
+        },
+        {
+            label: "Datasets",
+            value: statistics.datasets,
+            icon: Database
+        },
+        {
+            label: "Data Records",
+            value: statistics.records,
+            icon: FileSpreadsheet
+        },
+        {
+            label: "Active Memberships",
+            value: statistics.members,
+            icon: Users
+        },
+        {
+            label: "Saved Visualizations",
+            value: statistics.visualizations,
+            icon: BarChart3
+        },
+        {
+            label: "Published Stories",
+            value: statistics.stories,
+            icon: BookOpen
+        }
 
-  const totalQuantity = records.reduce(
-    (total, record) => total + (Number(record.quantity) || 0),
-    0
-  );
+    ];
 
-  const totalUploads = uploads.length;
-
-  const averageQuantity =
-    totalRecords > 0
-      ? (totalQuantity / totalRecords).toFixed(1)
-      : 0;
-
-
-  const activityCounts = records.reduce((counts, record) => {
-
-    const activity = record.activity_type || "Other";
-
-    counts[activity] = (counts[activity] || 0) + 1;
-
-    return counts;
-
-  }, {});
-
-
-  const topActivities = Object.entries(activityCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
-
-
-  const latestUpload = uploads[0];
-
-
-  if (loading) {
-    return <p>Loading overview...</p>;
-  }
-
-  if (error) {
     return (
-      <div>
-        <h2>Unable to load overview</h2>
-        <p>{error}</p>
-      </div>
-    );
-  }
 
+        <div className="workspace-page">
 
-  return (
-    <div>
+            <header className="workspace-header">
 
-      <div className="overview-header">
+                <div>
 
-        <h1>
-          {user?.organization?.name || "Retriever Essentials"}
-        </h1>
+                    <span className="workspace-eyebrow">
+                        DASHBOARD OVERVIEW
+                    </span>
 
-        <p>Organization Dashboard</p>
+                    <h1>
+                        {isSystemAdmin
+                            ? "System Overview"
+                            : user?.organization?.displayName ||
+                              user?.organization?.name}
+                    </h1>
 
-        <p>
-          Logged in as {user?.email}
-        </p>
+                    <p>
+                        Welcome back, {user?.firstName || user?.email}.
+                    </p>
 
-      </div>
+                </div>
 
+                <span className="workspace-scope">
 
-      <div className="analytics-grid">
+                    {isSystemAdmin
+                        ? "System Administrator"
+                        : "Organization Workspace"}
 
-        <div className="analytics-card">
-          <h4>Total Records</h4>
-          <p className="analytics-number">{totalRecords}</p>
-        </div>
-
-        <div className="analytics-card">
-          <h4>Total Quantity</h4>
-          <p className="analytics-number">
-            {totalQuantity.toLocaleString()}
-          </p>
-        </div>
-
-        <div className="analytics-card">
-          <h4>Total Uploads</h4>
-          <p className="analytics-number">{totalUploads}</p>
-        </div>
-
-        <div className="analytics-card">
-          <h4>Average / Record</h4>
-          <p className="analytics-number">{averageQuantity}</p>
-        </div>
-
-      </div>
-
-
-      <div className="overview-sections">
-
-        <div className="dashboard-card">
-
-          <h2>Latest Upload</h2>
-
-          {!latestUpload ? (
-
-            <p>No uploads yet.</p>
-
-          ) : (
-
-            <>
-              <h3>{latestUpload.fileName}</h3>
-
-              <p>
-                {latestUpload.recordsUploaded} records uploaded
-              </p>
-
-              <p>
-                Uploaded by{" "}
-                {latestUpload.uploadedBy?.email || "Unknown"}
-              </p>
-
-              <p>
-                {new Date(
-                  latestUpload.createdAt
-                ).toLocaleString()}
-              </p>
-            </>
-
-          )}
-
-        </div>
-
-
-        <div className="dashboard-card">
-
-          <h2>Top Activity Types</h2>
-
-          {topActivities.length === 0 ? (
-
-            <p>No activity data available.</p>
-
-          ) : (
-
-            topActivities.map(([activity, count]) => (
-
-              <div className="activity-row" key={activity}>
-
-                <span>{activity}</span>
-
-                <span className="activity-count">
-                  {count}
                 </span>
 
-              </div>
+            </header>
 
-            ))
+            {/* DASHBOARD STATISTICS */}
 
-          )}
+            <div className="overview-stat-grid">
+
+                {cards.filter(card => card.value != null)
+                    .map(card => {
+
+                        const Icon = card.icon;
+
+                        return (
+
+                            <article
+                                className="overview-stat-card"
+                                key={card.label}
+                            >
+
+                                <div className="overview-stat-heading">
+                                    <span>{card.label}</span>
+                                    <Icon size={21} />
+                                </div>
+
+                                <strong>
+                                    {card.value.toLocaleString()}
+                                </strong>
+
+                            </article>
+
+                        );
+                    })}
+
+            </div>
+
+            {/* QUICK ACTIONS */}
+
+            <section className="workspace-panel">
+
+                <h2>Quick Actions</h2>
+
+                <div className="workspace-actions">
+
+                    {hasPermission("data:upload") && (
+
+                        <Link
+                            className="workspace-button"
+                            to="/dashboard/uploads"
+                        >
+                            <UploadCloud size={18} />
+                            Upload Dataset
+                        </Link>
+
+                    )}
+
+                    {hasPermission("visualization:view") &&
+                     hasPermission("data:view") && (
+
+                        <Link
+                            className="workspace-button secondary"
+                            to="/dashboard/visuals"
+                        >
+                            <BarChart3 size={18} />
+                            Visualizations
+                        </Link>
+
+                    )}
+
+                    {hasPermission("stories:view") && (
+
+                        <Link
+                            className="workspace-button secondary"
+                            to="/dashboard/stories"
+                        >
+                            <BookOpen size={18} />
+                            Impact Stories
+                        </Link>
+
+                    )}
+
+                    {isSystemAdmin && (
+
+                        <Link
+                            className="workspace-button secondary"
+                            to="/dashboard/analytics"
+                        >
+                            <Activity size={18} />
+                            View Analytics
+                        </Link>
+
+                    )}
+
+                </div>
+
+            </section>
+
+            {/* PINNED VISUALIZATIONS */}
+
+            {hasPermission("visualization:view") &&
+             hasPermission("data:view") && (
+
+                <PinnedVisualizations />
+
+            )}
+
+            {/* RECENT UPLOADS AND ACTIVITY */}
+
+            <div className="overview-detail-grid">
+
+                {hasPermission("data:view") && (
+
+                    <section className="workspace-panel">
+
+                        <h2>Recent Uploads</h2>
+
+                        {!overview.recentUploads.length && (
+                            <p>No datasets uploaded yet.</p>
+                        )}
+
+                        {overview.recentUploads.map(item => (
+
+                            <div
+                                className="overview-list-item"
+                                key={item._id}
+                            >
+
+                                <FileSpreadsheet size={22} />
+
+                                <div>
+
+                                    <strong>
+                                        {item.displayName || item.fileName}
+                                    </strong>
+
+                                    <p>
+                                        {item.recordsUploaded} records
+                                        {" · "}
+                                        {item.organization?.displayName ||
+                                         item.organization?.name}
+                                    </p>
+
+                                    <small>
+                                        {new Date(item.createdAt)
+                                            .toLocaleString()}
+                                    </small>
+
+                                </div>
+
+                            </div>
+
+                        ))}
+
+                        <Link to="/dashboard/datasets">
+                            View all datasets
+                        </Link>
+
+                    </section>
+
+                )}
+
+                {hasPermission("activity:view") && (
+
+                    <section className="workspace-panel">
+
+                        <h2>Recent Activity</h2>
+
+                        {!overview.recentActivity.length && (
+                            <p>No recent activity.</p>
+                        )}
+
+                        {overview.recentActivity.map(item => (
+
+                            <div
+                                className="overview-list-item"
+                                key={item._id}
+                            >
+
+                                <Activity size={21} />
+
+                                <div>
+
+                                    <strong>{item.description}</strong>
+
+                                    <p>
+                                        {item.organization?.displayName ||
+                                         item.organization?.name ||
+                                         "System"}
+                                    </p>
+
+                                    <small>
+                                        {new Date(item.createdAt)
+                                            .toLocaleString()}
+                                    </small>
+
+                                </div>
+
+                            </div>
+
+                        ))}
+
+                        <Link to="/dashboard/activity">
+                            View activity history
+                        </Link>
+
+                    </section>
+
+                )}
+
+            </div>
 
         </div>
-
-      </div>
-
-    </div>
-  );
+    );
 }
 
 export default Overview;

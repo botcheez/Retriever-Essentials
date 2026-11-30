@@ -6,6 +6,7 @@ import {
 
 import { useAuth } from "../../context/AuthContext";
 import "../../styles/Dashboard.css";
+import FeedbackPrompt from "../../components/FeedbackPrompt";
 
 
 // The frame around every dashboard page.
@@ -90,28 +91,38 @@ function DashboardLayout() {
           WORKSPACE
         </span>
 
+        {/* ============================================
+            WORKSPACE NAVIGATION
+            ============================================ */}
+
         <NavLink to="/dashboard" end>
-          Home
+            Home
         </NavLink>
 
-
-        {/* Users must have data access to view datasets */}
         {hasPermission("data:view") && (
-
-          <NavLink to="/dashboard/uploads">
-            Uploads
-          </NavLink>
-
+            <NavLink to="/dashboard/uploads">
+                Uploads
+            </NavLink>
         )}
 
+        {hasPermission("data:view") && (
+            <NavLink to="/dashboard/datasets">
+                Datasets
+            </NavLink>
+        )}
 
-        {/* Visualization access */}
-        {hasPermission("visualization:view") && (
+        {hasPermission("visualization:view") && hasPermission("data:view") && (
+            <NavLink to="/dashboard/visuals">
+                Visualizations
+            </NavLink>
+        )}
 
-          <NavLink to="/dashboard/visuals">
-            Visuals
-          </NavLink>
+        {hasPermission("stories:view") && (
+            <NavLink to="/dashboard/stories">Impact Stories</NavLink>
+        )}
 
+        {isSystemAdmin && (
+            <NavLink to="/dashboard/analytics">Analytics</NavLink>
         )}
 
 
@@ -123,6 +134,10 @@ function DashboardLayout() {
             MANAGEMENT
           </span>
 
+        )}
+
+        {isSystemAdmin && (
+          <NavLink to="/dashboard/feedback">Feedback</NavLink>
         )}
 
 
@@ -175,6 +190,7 @@ function DashboardLayout() {
       <main className="dashboard-content">
 
         <Outlet />
+        <FeedbackPrompt />
 
       </main>
 

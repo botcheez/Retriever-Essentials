@@ -8,6 +8,15 @@ const dataSchema = new mongoose.Schema({
         required: true,
     },
 
+    // Connect each record to the dataset it was uploaded with.
+    // Older records may not have an associated upload.
+    uploadId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Upload",
+        default: null,
+        index: true,
+    },
+
     uploadedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
@@ -26,33 +35,58 @@ const dataSchema = new mongoose.Schema({
         enum: ["csv", "xlsx"],
     },
 
+    // Determines whether this record uses the original basic needs
+    // data structure or a custom organization-specific structure.
+    schemaType: {
+        type: String,
+        enum: ["standard", "custom"],
+        default: "standard",
+    },
+
+    // Dynamic values for organization-specific datasets.
+    // Column identifiers and data types are defined in the Upload model.
+    values: {
+        type: mongoose.Schema.Types.Mixed,
+        default: undefined,
+    },
+
     //term & year that the activity or code is happening
     term_code: {
         type: String,
-        required: true,
+        required: function () {
+            return this.schemaType !== "custom";
+        },
         trim: true,
     },
 
     activity_date: {
         type: Date,
-        required: true,
+        required: function () {
+            return this.schemaType !== "custom";
+        },
     },
 
     unit_code: {
         type: String,
-        required: true,
+        required: function () {
+            return this.schemaType !== "custom";
+        },
         trim: true,
     },
 
     activity_type: {
         type: String,
-        required: true,
+        required: function () {
+            return this.schemaType !== "custom";
+        },
         trim: true,
     },
 
     event_name: {
         type: String,
-        required: true,
+        required: function () {
+            return this.schemaType !== "custom";
+        },
         trim: true,
     },
 
@@ -118,6 +152,10 @@ const dataSchema = new mongoose.Schema({
         trim: true,
     },
 }, {timestamps: true},);
+
+// Indexes for dataset retrieval and dashboard filtering
+dataSchema.index({ organization: 1, activity_date: 1 });
+dataSchema.index({ organization: 1, uploadId: 1 });
 
 const Data = mongoose.model("Data", dataSchema);
 
