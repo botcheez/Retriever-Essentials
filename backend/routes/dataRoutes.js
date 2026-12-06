@@ -3,12 +3,29 @@ import multer from "multer";
 import csv from "csv-parser";
 import { Readable } from "stream";
 import path from "path";
+import { PERMISSIONS } from "../config/permissions.js";
 
 import Data from "../models/Data.js";
 import Upload from "../models/Upload.js";
 import protectRoute from "../middleware/auth.middleware.js";
+import { logActivity } from "../utils/activityLogger.js";
 
 const router = express.Router();
+
+function requireDataPermission(permission) {
+
+    return (req, res, next) => {
+
+        if (!req.permissions?.includes(permission)) {
+
+            return res.status(403).json({
+                message: "You do not have permission for this action",
+            });
+        }
+
+        next();
+    };
+}
 
 // Store uploaded files in memory while we process them
 const upload = multer({
@@ -101,6 +118,7 @@ const parseCSV = (buffer) => {
 router.post(
   "/upload",
   protectRoute,
+  requireDataPermission(PERMISSIONS.DATA_UPLOAD),
   upload.single("file"),
   async (req, res) => {
     try {
@@ -112,10 +130,10 @@ router.post(
       }
 
       // Make sure the logged-in user belongs to an organization
-      if (!req.user.organization) {
-        return res.status(400).json({
-          message: "User is not associated with an organization",
-        });
+      if (!req.user.organization?.active) {
+          return res.status(403).json({
+              message: "An active organization is required to upload data",
+          });
       }
 
       // Check the file extension
@@ -243,6 +261,27 @@ router.post(
     } catch (error) {
       console.log("Upload error:", error);
 
+
+    // Record successful standard uploads for activity history
+    // and the automatic feedback system.
+
+    try {
+
+        await logActivity({
+            actor: req.user._id,
+            organization: req.user.organization._id,
+            action: "DATA_UPLOADED",
+            category: "data",
+            description: `Uploaded standard dataset: ${req.file.originalname}`,
+            targetType: "Upload"
+        });
+
+    }
+    catch (error) {
+
+        console.error("Upload activity logging error:", error);
+    }
+
       return res.status(500).json({
         message: "Failed to process uploaded file",
         error: error.message,
@@ -252,7 +291,7 @@ router.post(
 );
 
 // Get all data (admin sees all organizations; standard users see only their own organization)
-router.get("/", protectRoute, async (req, res) => {
+router.get("/", protectRoute, requireDataPermission(PERMISSIONS.DATA_VIEW), async (req, res) => {
   try {
     if (!req.user.organization) {
       return res.status(400).json({
@@ -260,11 +299,18 @@ router.get("/", protectRoute, async (req, res) => {
       });
     }
 
-    const orgName = (req.user.organization.name || "").trim().toLowerCase();
-    const isAdmin = orgName === "admin";
+    const isAdmin = req.isSystemAdmin;
 
     // Admin queries all records; standard organizations are locked to their own org ID
-    const query = isAdmin ? {} : { organization: req.user.organization._id };
+    // Existing basic needs charts use the standard data structure.
+    // Custom datasets are handled by the universal dataset API.
+    const query = {
+        ...(isAdmin
+            ? {}
+            : { organization: req.user.organization._id }),
+
+        schemaType: { $ne: "custom" }
+    };
 
     const records = await Data.find(query)
       .populate("organization", "name")
@@ -287,7 +333,7 @@ router.get("/", protectRoute, async (req, res) => {
 });
 
 // Get upload history (admin sees all uploads; standard users see only their organization's uploads)
-router.get("/uploads", protectRoute, async (req, res) => {
+router.get("/uploads", protectRoute, requireDataPermission(PERMISSIONS.DATA_VIEW), async (req, res) => {
   try {
     if (!req.user.organization) {
       return res.status(400).json({
@@ -295,8 +341,7 @@ router.get("/uploads", protectRoute, async (req, res) => {
       });
     }
 
-    const orgName = (req.user.organization.name || "").trim().toLowerCase();
-    const isAdmin = orgName === "admin";
+    const isAdmin = req.isSystemAdmin;
     const query = isAdmin ? {} : { organization: req.user.organization._id };
 
     const uploads = await Upload.find(query)

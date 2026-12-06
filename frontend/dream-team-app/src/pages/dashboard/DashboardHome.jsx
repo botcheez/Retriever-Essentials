@@ -20,7 +20,7 @@ const MAX_SIZE_MB = 5; // the backend rejects bigger files
 // Remove ".xlsx" and ".xls" here if you want the browser to block them instead.
 const ALLOWED_EXTENSIONS = [".csv", ".xlsx", ".xls"];
 
-function DashboardHome() {
+function DashboardHome({ embedded = false }) {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -95,6 +95,10 @@ function DashboardHome() {
 
       setSuccess(`${result.message}: ${result.recordsSaved} records saved from ${result.fileName}.`);
       await loadUploadHistory();
+      
+      window.dispatchEvent(
+          new Event("workspace-action-completed")
+      );
       setFile(null);
       setInputKey((k) => k + 1); // clear the file picker
     } catch (err) {
@@ -107,7 +111,7 @@ function DashboardHome() {
 
   return (
     <div>
-      <h1>Uploads</h1>
+      {!embedded && <h1>Uploads</h1>}
 
       <h2>Upload data</h2>
       <form className="upload-form" onSubmit={handleSubmit}>

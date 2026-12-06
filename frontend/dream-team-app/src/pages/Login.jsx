@@ -4,6 +4,8 @@ import { useAuth } from "../context/AuthContext";
 import Input from "../components/Input";
 import Button from "../components/Button";
 import { post } from "../api";
+import AuthLayout from "../components/AuthLayout";
+import { ArrowRight } from "lucide-react";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -48,37 +50,74 @@ function Login() {
   }
 
   return (
-    <div className="login-page">
-      <h1>Retriever Essentials</h1>
-      <h2>Log in</h2>
 
-      <form onSubmit={handleSubmit}>
-        <Input
-          label="Email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <Input
-          label="Password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+      <AuthLayout>
 
-        {/* Button Submit + button error state + loading state */}
-        {error && <p className="form-error">{error}</p>}
-        <Button type="submit" disabled={loading}>
-            {loading ? "Logging in..." : "Log in"}
-        </Button>
-      </form>
+          <span className="auth-eyebrow">
+              YOUR WORKSPACE
+          </span>
 
-      <p className="form-switch">
-        No account? <Link to="/register">Register</Link>
-      </p>
-    </div>
+          <h1>Welcome back</h1>
+
+          <p className="auth-description">
+              Sign in to access your organization dashboard.
+          </p>
+
+          <form onSubmit={handleSubmit}>
+
+              <Input
+                  label="Email address"
+                  type="email"
+                  placeholder="you@umbc.edu"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+              />
+
+              <Input
+                  label="Password"
+                  type="password"
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+              />
+
+              {/* Button Submit + button error state + loading state */}
+
+              {error && (
+                  <p className="form-error" role="alert">
+                      {error}
+                  </p>
+              )}
+
+              <Button
+                  className="auth-submit"
+                  type="submit"
+                  disabled={loading}
+              >
+
+                  {loading ? "Signing in..." : "Sign in"}
+
+                  {!loading && <ArrowRight size={18} />}
+
+              </Button>
+
+          </form>
+
+          <p className="form-switch">
+
+              New to the dashboard?{" "}
+
+              <Link to="/register">
+                  Create an account
+              </Link>
+
+          </p>
+
+      </AuthLayout>
   );
 }
 

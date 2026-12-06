@@ -6,6 +6,14 @@ import userRoutes from "./routes/userRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import organizationRoutes from "./routes/organizationRoutes.js";
 import dataRoutes from "./routes/dataRoutes.js";
+import activityRoutes from "./routes/activityRoutes.js";
+import membershipRoutes from "./routes/membershipRoutes.js";
+import datasetRoutes from "./routes/datasetRoutes.js";
+import visualizationRoutes from "./routes/visualizationRoutes.js";
+import overviewRoutes from "./routes/overviewRoutes.js";
+import analyticsRoutes from "./routes/analyticsRoutes.js";
+import storyRoutes from "./routes/storyRoutes.js";
+import feedbackRoutes from "./routes/feedbackRoutes.js";
 
 import { connectDB } from "./lib/db.js";
 
@@ -27,6 +35,15 @@ app.use('/api/user', userRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/organization', organizationRoutes);
 app.use('/api/data', dataRoutes);
+app.use("/api/activity", activityRoutes);
+app.use("/api/membership", membershipRoutes);
+app.use("/api/datasets", datasetRoutes);
+app.use("/api/visualizations", visualizationRoutes);
+app.use("/api/overview", overviewRoutes);
+app.use("/api/analytics", analyticsRoutes);
+app.use("/api/stories", storyRoutes);
+app.use("/api/feedback", feedbackRoutes);
+
 
 //start the server and connect to mongoDB
 const startServer = async () => {

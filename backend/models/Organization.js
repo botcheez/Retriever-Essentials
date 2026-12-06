@@ -1,8 +1,7 @@
-import mongoose, {mongo, Mongoose} from "mongoose";
+import mongoose from "mongoose";
 
 const organizationSchema = new mongoose.Schema({
 
-    //org name
     name: {
         type: String,
         required: true,
@@ -11,21 +10,70 @@ const organizationSchema = new mongoose.Schema({
         lowercase: true,
     },
 
-    //description of the org (like what they do and stuff)
+    displayName: {
+        type: String,
+        trim: true,
+        default: "",
+        maxlength: 150,
+    },
+
     description: {
         type: String,
         required: true,
+        trim: true,
+        maxlength: 2000,
     },
 
-    //is this organization active or dormant/shutdown ettc
     active: {
         type: Boolean,
         default: true,
     },
 
+    contactEmail: {
+        type: String,
+        trim: true,
+        lowercase: true,
+        default: "",
+    },
 
-}, {timestamps: true},);
+    contactPhone: {
+        type: String,
+        trim: true,
+        default: "",
+    },
 
-const Organization = mongoose.model("Organization", organizationSchema);
+    website: {
+        type: String,
+        trim: true,
+        default: "",
+    },
+
+    createdBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+    },
+
+    archivedAt: {
+        type: Date,
+        default: null,
+    },
+
+    archivedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+    },
+
+}, {
+    timestamps: true,
+});
+
+organizationSchema.index({ active: 1 });
+
+const Organization = mongoose.model(
+    "Organization",
+    organizationSchema
+);
 
 export default Organization;

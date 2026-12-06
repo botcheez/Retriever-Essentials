@@ -10,6 +10,21 @@ import Settings from "./pages/dashboard/Settings";
 import Visuals from "./pages/dashboard/Visuals";
 import Overview from "./pages/dashboard/Overview";
 import DashboardHome from "./pages/dashboard/DashboardHome";
+// Permission-based route protection --NEW
+import PermissionRoute from "./components/PermissionRoute";
+
+// Administrative dashboard pages -- NEW
+import Organizations from "./pages/dashboard/Organizations";
+import Activity from "./pages/dashboard/Activity";
+import Members from "./pages/dashboard/Members";
+import UniversalUpload from "./pages/dashboard/UniversalUpload";
+import Datasets from "./pages/dashboard/Datasets";
+import VisualizationBuilder from "./pages/dashboard/VisualizationBuilder";
+import Uploads from "./pages/dashboard/Uploads";
+import Visualizations from "./pages/dashboard/Visualizations";
+import Analytics from "./pages/dashboard/Analytics";
+import ImpactStories from "./pages/dashboard/ImpactStories";
+import Feedback from "./pages/dashboard/Feedback";
 
 // BrowserRouter turns on URL-based routing for everything inside it.
 // Routes looks at the current URL and shows the first Route that matches.
@@ -32,8 +47,19 @@ function App() {
               <Route index element={<Overview />} />
               <Route path="profile" element={<Profile />} />
               <Route path="settings" element={<Settings />} />
-              <Route path="visuals" element={<Visuals />} />
-              <Route path="uploads" element={<DashboardHome />} />
+              <Route path="uploads" element={<PermissionRoute permission="data:view"><Uploads /></PermissionRoute>} />
+              <Route path="visuals" element={<PermissionRoute permission="visualization:view"><Visualizations /></PermissionRoute>} />
+              <Route path="upload-dataset" element={<PermissionRoute permission="data:upload"><UniversalUpload /></PermissionRoute>} />
+              <Route path="organizations" element={<PermissionRoute adminOnly><Organizations /></PermissionRoute>} />
+              <Route path="activity" element={<PermissionRoute permission="activity:view"><Activity /></PermissionRoute>} />
+              <Route path="datasets" element={<PermissionRoute permission="data:view"><Datasets /></PermissionRoute>} />
+              <Route path="visualization-builder" element={<PermissionRoute permission="visualization:view"><VisualizationBuilder /></PermissionRoute>} />
+              <Route path="members" element={<PermissionRoute permission="members:view"><Members /></PermissionRoute>} />
+              <Route path="upload-dataset" element={<Navigate to="/dashboard/uploads" replace />} />
+              <Route path="visualization-builder" element={<Navigate to="/dashboard/visuals" replace />} />
+              <Route path="analytics" element={<PermissionRoute adminOnly><Analytics /></PermissionRoute>} />
+              <Route path="stories" element={<PermissionRoute permission="stories:view"><ImpactStories /></PermissionRoute>} />
+              <Route path="feedback" element={<PermissionRoute adminOnly><Feedback /></PermissionRoute>} />            
             </Route>
           </Route>
 
