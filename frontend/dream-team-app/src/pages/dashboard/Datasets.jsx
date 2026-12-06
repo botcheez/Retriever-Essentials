@@ -290,11 +290,19 @@ function Datasets() {
 
                 ...allRecords.map(record =>
 
-                    dataset.columns.map(column =>
+                    dataset.columns.map(column => {
 
-                        escapeCSV(record.values?.[column.key])
+                        const value = record.values?.[column.key];
 
-                    ).join(",")
+                        // Export dates as YYYY-MM-DD so they import back as dates
+                        return escapeCSV(
+                            column.dataType === "date" &&
+                            typeof value === "string"
+                                ? value.slice(0, 10)
+                                : value
+                        );
+
+                    }).join(",")
                 )
             ];
 

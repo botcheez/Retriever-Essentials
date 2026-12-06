@@ -113,6 +113,22 @@ const uploadSchema = new mongoose.Schema({
     linkedRecords: {
         type: Boolean,
         default: false
+    },
+
+    // Earliest and latest date in the dataset, used to warn about overlaps
+    dateColumn: {
+        type: String,
+        default: ""
+    },
+
+    dateRangeStart: {
+        type: Date,
+        default: null
+    },
+
+    dateRangeEnd: {
+        type: Date,
+        default: null
     }
 
 }, {

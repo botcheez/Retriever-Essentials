@@ -10,6 +10,7 @@ import {
 
 import { get, upload } from "../../api";
 import { useAuth } from "../../context/AuthContext";
+import Modal from "../../components/Modal";
 
 import "../../styles/Workspace.css";
 
@@ -19,6 +20,25 @@ const DATA_TYPES = [
     { value: "date", label: "Date" },
     { value: "boolean", label: "Boolean" }
 ];
+
+// Show a stored date (saved as midnight UTC) without shifting it a day
+function formatDate(value) {
+
+    return new Date(value).toLocaleDateString(undefined, {
+        timeZone: "UTC",
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+    });
+}
+
+function formatRange(start, end) {
+
+    const from = formatDate(start);
+    const to = formatDate(end);
+
+    return from === to ? from : `${from} – ${to}`;
+}
 
 function UniversalUpload({ embedded = false }) {
 
@@ -50,6 +70,10 @@ function UniversalUpload({ embedded = false }) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+
+    // Earlier datasets whose dates overlap the selected file
+    const [overlaps, setOverlaps] = useState([]);
+    const [overlapModalOpen, setOverlapModalOpen] = useState(false);
 
     // ============================================
     // LOAD AVAILABLE ORGANIZATIONS
@@ -97,6 +121,7 @@ function UniversalUpload({ embedded = false }) {
 
         setPreview(null);
         setColumns([]);
+        setOverlaps([]);
         setError("");
         setSuccess("");
         setFile(null);
@@ -145,6 +170,7 @@ function UniversalUpload({ embedded = false }) {
         setError("");
         setSuccess("");
         setPreview(null);
+        setOverlaps([]);
 
         try {
 
@@ -160,6 +186,7 @@ function UniversalUpload({ embedded = false }) {
 
             setPreview(result);
             setColumns(result.columns || []);
+            setOverlaps(result.overlaps || []);
 
         }
         catch (error) {
@@ -191,7 +218,7 @@ function UniversalUpload({ embedded = false }) {
     // CONFIRM AND SAVE DATASET
     // ============================================
 
-    async function handleUpload() {
+    async function handleUpload(confirmOverlap = false) {
 
         if (!file || !preview || !displayName.trim()) {
 
@@ -200,6 +227,15 @@ function UniversalUpload({ embedded = false }) {
             return;
         }
 
+        // Ask before importing dates that were already uploaded
+        if (!confirmOverlap && overlaps.length > 0) {
+
+            setOverlapModalOpen(true);
+
+            return;
+        }
+
+        setOverlapModalOpen(false);
         setLoading(true);
         setError("");
 
@@ -217,6 +253,10 @@ function UniversalUpload({ embedded = false }) {
                 JSON.stringify(columns)
             );
 
+            if (confirmOverlap) {
+                formData.append("confirmOverlap", "true");
+            }
+
             const result = await upload(
                 "/datasets/upload",
                 formData
@@ -233,11 +273,21 @@ function UniversalUpload({ embedded = false }) {
             setFile(null);
             setPreview(null);
             setColumns([]);
+            setOverlaps([]);
             setDisplayName("");
             setDescription("");
 
         }
         catch (error) {
+
+            // The server found overlapping dates the preview did not show
+            if (error.data?.code === "DATE_RANGE_OVERLAP") {
+
+                setOverlaps(error.data.overlaps || []);
+                setOverlapModalOpen(true);
+
+                return;
+            }
 
             const firstError = error.data?.errors?.[0];
 
@@ -418,6 +468,25 @@ function UniversalUpload({ embedded = false }) {
 
                                     <div className="workspace-alert error">
                                         This file has already been uploaded.
+                                    </div>
+                                )}
+
+                                {!preview.duplicate && overlaps.length > 0 && (
+
+                                    <div className="workspace-alert warning">
+                                        <AlertCircle size={18} />
+                                        <span>
+                                            This file covers{" "}
+                                            {formatRange(
+                                                preview.dateRange.start,
+                                                preview.dateRange.end
+                                            )}
+                                            , which overlaps{" "}
+                                            {overlaps.length === 1
+                                                ? "an earlier upload"
+                                                : `${overlaps.length} earlier uploads`}
+                                            . You'll be asked to confirm before importing.
+                                        </span>
                                     </div>
                                 )}
 
@@ -608,7 +677,7 @@ function UniversalUpload({ embedded = false }) {
 
                                 <button
                                     className="workspace-button"
-                                    onClick={handleUpload}
+                                    onClick={() => handleUpload()}
                                     disabled={
                                         loading ||
                                         preview.duplicate ||
@@ -627,6 +696,55 @@ function UniversalUpload({ embedded = false }) {
 
                 </>
             )}
+
+            <Modal
+                open={overlapModalOpen}
+                title="Dates already uploaded"
+                onClose={() => setOverlapModalOpen(false)}
+            >
+                <div className="overlap-dialog">
+
+                    <p>
+                        {preview?.dateRange
+                            ? <>This file covers <strong>{formatRange(preview.dateRange.start, preview.dateRange.end)}</strong>. </>
+                            : null}
+                        You already uploaded data for these dates:
+                    </p>
+
+                    <ul className="overlap-list">
+                        {overlaps.map(item => (
+                            <li key={item._id}>
+                                <strong>{item.displayName || item.fileName}</strong>
+                                <span>{formatRange(item.dateRangeStart, item.dateRangeEnd)}</span>
+                            </li>
+                        ))}
+                    </ul>
+
+                    <p>
+                        Importing it again may count the same records twice.
+                        Upload anyway?
+                    </p>
+
+                    <div className="modal-actions">
+                        <button
+                            type="button"
+                            className="workspace-button secondary"
+                            onClick={() => setOverlapModalOpen(false)}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            className="workspace-button"
+                            disabled={loading}
+                            onClick={() => handleUpload(true)}
+                        >
+                            Upload anyway
+                        </button>
+                    </div>
+
+                </div>
+            </Modal>
 
         </div>
     );
