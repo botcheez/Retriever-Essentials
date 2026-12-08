@@ -74,7 +74,16 @@ function parseDate(value) {
         return value;
     }
 
-    const text = String(value).trim();
+    let text = String(value).trim();
+
+    // Accept dates exported as midnight UTC timestamps (e.g. 2026-09-01T00:00:00.000Z)
+    const timestamp = text.match(
+        /^(\d{4}-\d{2}-\d{2})T00:00:00(\.0+)?Z$/
+    );
+
+    if (timestamp) {
+        text = timestamp[1];
+    }
 
     const match = text.match(
         /^(\d{4})-(\d{2})-(\d{2})$/
@@ -263,6 +272,55 @@ export function convertCell(value, column) {
     }
 }
 
+// Pick the dataset's main date column, preferring one whose name mentions a date
+export function pickDateColumn(columns) {
+
+    const dateColumns = (columns || []).filter(
+        column => column.dataType === "date"
+    );
+
+    return (
+        dateColumns.find(item => /date/i.test(item.label)) ||
+        dateColumns[0] ||
+        null
+    );
+}
+
+// Find the earliest and latest date in the file's main date column
+export function findDateRange(columns, records) {
+
+    const column = pickDateColumn(columns);
+
+    if (!column) {
+        return null;
+    }
+
+    let start = null;
+    let end = null;
+
+    for (const record of records) {
+
+        const value = record[column.key];
+
+        if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
+            continue;
+        }
+
+        if (!start || value < start) start = value;
+        if (!end || value > end) end = value;
+    }
+
+    if (!start) {
+        return null;
+    }
+
+    return {
+        column: column.label,
+        start,
+        end
+    };
+}
+
 // Validate a record against its dataset's column definitions
 export function normalizeCustomRecord(values, columns) {
 
@@ -407,6 +465,8 @@ export async function parseUniversalFile(
         records,
 
         preview: records.slice(0, 10),
+
+        dateRange: findDateRange(columns, records),
 
         totalRows: rows.length,
 

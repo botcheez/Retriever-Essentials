@@ -19,12 +19,101 @@ import { PERMISSIONS } from "../config/permissions.js";
 
 import {
     parseUniversalFile,
-    normalizeCustomRecord
+    normalizeCustomRecord,
+    pickDateColumn
 } from "../utils/universalFileParser.js";
 
 import { logActivity } from "../utils/activityLogger.js";
 
 const router = express.Router();
+
+// Work out a dataset's date range from its saved records
+// (for datasets uploaded before date ranges were stored)
+async function computeStoredDateRange(dataset) {
+
+    const column = pickDateColumn(dataset.columns);
+
+    if (!column) {
+        return null;
+    }
+
+    const field = `values.${column.key}`;
+
+    const [result] = await Data.aggregate([
+        {
+            $match: {
+                uploadId: dataset._id,
+                organization: dataset.organization,
+                [field]: { $type: "date" }
+            }
+        },
+        {
+            $group: {
+                _id: null,
+                start: { $min: `$${field}` },
+                end: { $max: `$${field}` }
+            }
+        }
+    ]);
+
+    return result ? { start: result.start, end: result.end } : null;
+}
+
+// Find this organization's datasets whose dates overlap the given range
+async function findOverlappingDatasets(organizationId, dateRange) {
+
+    if (!dateRange) {
+        return [];
+    }
+
+    const fields = "displayName fileName dateRangeStart dateRangeEnd createdAt";
+
+    // Datasets with a saved date range
+    const saved = await Upload.find({
+        organization: organizationId,
+        dateRangeStart: { $ne: null, $lte: dateRange.end },
+        dateRangeEnd: { $ne: null, $gte: dateRange.start }
+    })
+        .select(fields)
+        .lean();
+
+    // Older datasets without one: calculate it from their records
+    const older = await Upload.find({
+        organization: organizationId,
+        dateRangeStart: null,
+        linkedRecords: true,
+        schemaType: "custom",
+        "columns.dataType": "date"
+    })
+        .select(`${fields} organization columns`)
+        .lean();
+
+    const computed = [];
+
+    for (const dataset of older) {
+
+        const range = await computeStoredDateRange(dataset);
+
+        if (
+            range &&
+            range.start <= dateRange.end &&
+            range.end >= dateRange.start
+        ) {
+            computed.push({
+                _id: dataset._id,
+                displayName: dataset.displayName,
+                fileName: dataset.fileName,
+                createdAt: dataset.createdAt,
+                dateRangeStart: range.start,
+                dateRangeEnd: range.end
+            });
+        }
+    }
+
+    return [...saved, ...computed]
+        .sort((a, b) => a.dateRangeStart - b.dateRangeStart)
+        .slice(0, 10);
+}
 
 // ============================================
 // FILE UPLOAD CONFIGURATION
@@ -84,12 +173,18 @@ router.post(
                 fileHash: parsed.fileHash
             });
 
+            const overlaps = await findOverlappingDatasets(
+                req.workspaceOrganization._id,
+                parsed.dateRange
+            );
+
             // Do not send the entire spreadsheet during preview
             const { records, ...preview } = parsed;
 
             res.json({
                 ...preview,
-                duplicate: Boolean(duplicate)
+                duplicate: Boolean(duplicate),
+                overlaps
             });
 
         }
@@ -145,6 +240,37 @@ router.post(
             });
         }
 
+        // Ask the user to confirm before saving dates that were already uploaded
+        let overlaps;
+
+        try {
+
+            overlaps = await findOverlappingDatasets(
+                req.workspaceOrganization._id,
+                parsed.dateRange
+            );
+
+        }
+        catch (error) {
+
+            console.error("Overlap check error:", error);
+
+            return res.status(500).json({
+                message: "Failed to save dataset"
+            });
+        }
+
+        if (overlaps.length > 0 && req.body.confirmOverlap !== "true") {
+
+            return res.status(409).json({
+                code: "DATE_RANGE_OVERLAP",
+                message:
+                    "This file covers dates that were already uploaded",
+                dateRange: parsed.dateRange,
+                overlaps
+            });
+        }
+
         const session = await mongoose.startSession();
 
         let dataset;
@@ -166,6 +292,10 @@ router.post(
                         schemaType: "custom",
                         columns: parsed.columns,
                         linkedRecords: true,
+
+                        dateColumn: parsed.dateRange?.column || "",
+                        dateRangeStart: parsed.dateRange?.start || null,
+                        dateRangeEnd: parsed.dateRange?.end || null,
 
                         displayName:
                             req.body.displayName?.trim() ||
