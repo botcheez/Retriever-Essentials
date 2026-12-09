@@ -18,7 +18,7 @@ const feedbackSchema = new mongoose.Schema({
     // Where the feedback prompt originated
     source: {
         type: String,
-        enum: ["upload", "visualization", "general"],
+        enum: ["upload", "visualization", "visit", "general"],
         default: "general"
     },
 

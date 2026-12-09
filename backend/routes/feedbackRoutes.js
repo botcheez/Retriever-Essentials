@@ -9,10 +9,50 @@ import { requireSystemAdmin } from "../middleware/permissions.middleware.js";
 
 const router = express.Router();
 
-const sources = ["upload", "visualization"];
+const sources = ["upload", "visualization", "visit"];
 
-// Count successful operations recorded in the activity history.
+// Viewers are asked after their 5th login, then every 10 logins.
+// Everyone else is asked every 2 uploads or saved charts.
+const FIRST_VISIT_PROMPT = 5;
+const LATER_VISIT_PROMPT = 10;
+const ACTION_PROMPT = 2;
+
+function isViewer(req) {
+    return !req.isSystemAdmin && req.membership?.role === "viewer";
+}
+
+// Which prompt reasons apply to this user
+function sourcesFor(req) {
+    return isViewer(req)
+        ? ["visit"]
+        : ["upload", "visualization"];
+}
+
+// How many new actions are needed before the next prompt
+function promptThreshold(source, acknowledged) {
+
+    if (source !== "visit") {
+        return ACTION_PROMPT;
+    }
+
+    return acknowledged === 0
+        ? FIRST_VISIT_PROMPT
+        : LATER_VISIT_PROMPT;
+}
+
+// Count successful operations recorded in the activity history,
+// or the stored login count for the "visit" source.
 async function getOperationCount(userId, source) {
+
+    if (source === "visit") {
+
+        const record = await FeedbackPrompt.findOne({
+            user: userId,
+            source: "visit"
+        });
+
+        return record?.eventCount || 0;
+    }
 
     const actions = source === "upload"
         ? ["DATASET_UPLOADED", "DATA_UPLOADED"]
@@ -32,7 +72,7 @@ router.get("/prompt", protectRoute, async (req, res) => {
 
     try {
 
-        for (const source of sources) {
+        for (const source of sourcesFor(req)) {
 
             const count = await getOperationCount(
                 req.user._id,
@@ -46,7 +86,7 @@ router.get("/prompt", protectRoute, async (req, res) => {
 
             const acknowledged = prompt?.acknowledgedCount || 0;
 
-            if (count - acknowledged >= 2) {
+            if (count - acknowledged >= promptThreshold(source, acknowledged)) {
 
                 return res.json({
                     due: true,

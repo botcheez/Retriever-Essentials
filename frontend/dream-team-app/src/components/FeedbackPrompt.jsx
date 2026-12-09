@@ -163,7 +163,9 @@ function FeedbackPrompt() {
 
                     {prompt.source === "upload"
                         ? "You've recently uploaded multiple datasets."
-                        : "You've recently created multiple visualizations."}
+                        : prompt.source === "visit"
+                            ? "You've been using the dashboard for a while."
+                            : "You've recently created multiple visualizations."}
 
                     {" "}We would love to hear your feedback.
 
