@@ -7,6 +7,7 @@ import Membership from "../models/Membership.js";
 import protectRoute from "../middleware/auth.middleware.js";
 import Organization from "../models/Organization.js";
 import { logActivity } from "../utils/activityLogger.js";
+import FeedbackPrompt from "../models/FeedbackPrompt.js";
 
 import {
     SYSTEM_ROLES,
@@ -311,6 +312,25 @@ router.post("/login", async (req, res) => {
         user.lastLoginAt = new Date();
 
         await user.save();
+
+        // Count viewer logins for the feedback prompt.
+        // A failure here must never block the login itself.
+        if (membership?.role === ORGANIZATION_ROLES.VIEWER) {
+
+            try {
+
+                await FeedbackPrompt.updateOne(
+                    { user: user._id, source: "visit" },
+                    { $inc: { eventCount: 1 } },
+                    { upsert: true }
+                );
+
+            }
+            catch (error) {
+
+                console.error("Login count error:", error.message);
+            }
+        }
 
         const token = generateToken(user._id);
 

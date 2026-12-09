@@ -10,11 +10,18 @@ const feedbackPromptSchema = new mongoose.Schema({
 
     source: {
         type: String,
-        enum: ["upload", "visualization"],
+        enum: ["upload", "visualization", "visit"],
         required: true
     },
 
     acknowledgedCount: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+
+    // Number of logins, used only for the "visit" source (viewers)
+    eventCount: {
         type: Number,
         default: 0,
         min: 0

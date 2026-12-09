@@ -70,6 +70,11 @@ activityLogSchema.index({
     createdAt: -1,
 });
 
+// Newest-first listing across all organizations (system administrators)
+activityLogSchema.index({
+    createdAt: -1,
+});
+
 const ActivityLog = mongoose.model(
     "ActivityLog",
     activityLogSchema

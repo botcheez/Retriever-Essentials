@@ -205,6 +205,41 @@
     color: var(--workspace-muted);
 }
 
+.workspace-file > div {
+    min-width: 0;
+}
+
+.workspace-file .workspace-file-remove {
+    margin-left: auto;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--workspace-muted, #64748b);
+    cursor: pointer;
+}
+
+.workspace-file .workspace-file-remove:hover:not(:disabled) {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.workspace-file .workspace-file-remove:focus-visible {
+    outline: 2px solid #ffc20e;
+    outline-offset: 2px;
+}
+
+.workspace-file .workspace-file-remove:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
 /* Statistics */
 
 .workspace-stats {

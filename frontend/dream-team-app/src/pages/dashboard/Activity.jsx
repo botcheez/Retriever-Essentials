@@ -1,79 +1,195 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { get } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import "../../styles/Management.css";
 
+const PAGE_SIZE = 25;
+
+// Turn a YYYY-MM-DD date from a date picker into the start of that day
+// in the viewer's own time zone. Returns null for anything that is not a
+// complete, real date (for example a half-typed or 5-digit year).
+function parseDay(dateText) {
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText || "")) {
+    return null;
+  }
+
+  const date = new Date(`${dateText}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  // Reject dates the browser rolls over, such as 2026-02-31
+  const [year, month, day] = dateText.split("-").map(Number);
+
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() + 1 !== month ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+
+  return date;
+}
+
 function Activity() {
 
   const { hasPermission } = useAuth();
+  const canView = hasPermission("activity:view");
 
   // Activity records and request status
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Activity search and category filtering
+  // Pagination
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
+
+  // Filters (applied on the server, across all history)
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+
+  const requestId = useRef(0);
+  const listTop = useRef(null);
+
+  const fromDay = parseDay(fromDate);
+  const toDay = parseDay(toDate);
+
+  const invalidFrom = Boolean(fromDate) && !fromDay;
+  const invalidTo = Boolean(toDate) && !toDay;
+  const invalidRange = Boolean(fromDay && toDay && fromDay > toDay);
+  const invalidDates = invalidFrom || invalidTo || invalidRange;
+
+  const hasFilters = Boolean(
+    search || category !== "all" || fromDate || toDate
+  );
+
+
+  // Wait until the user stops typing before searching
+  useEffect(() => {
+
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 400);
+
+    return () => clearTimeout(timer);
+
+  }, [searchInput]);
 
 
   // ============================================
-  // RETRIEVE RECENT ACTIVITY
+  // RETRIEVE ONE PAGE OF ACTIVITY
   // ============================================
 
   async function loadActivity() {
 
+    // Never send an incomplete or impossible date to the server
+    if (!canView || invalidDates) {
+      requestId.current++;
+      setLoading(false);
+      return;
+    }
+
+    // Ignore replies from older requests that finish late
+    const currentRequest = ++requestId.current;
+
     setLoading(true);
     setError("");
 
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(PAGE_SIZE),
+    });
+
+    if (search) params.set("search", search);
+    if (category !== "all") params.set("category", category);
+    if (fromDay) params.set("from", fromDay.toISOString());
+
+    // Include the whole "to" day by stopping at the start of the next day
+    if (toDay) {
+      const end = new Date(toDay);
+      end.setDate(end.getDate() + 1);
+      params.set("to", end.toISOString());
+    }
+
     try {
 
-      const result = await get("/activity?limit=100");
+      const result = await get(`/activity?${params.toString()}`);
+
+      if (currentRequest !== requestId.current) return;
 
       setActivities(result.activities || []);
+      setPages(result.pages || 1);
+      setTotal(result.total || 0);
+
+      // The server returns the last page if we asked past it
+      if (result.page && result.page !== page) {
+        setPage(result.page);
+      }
 
     } catch (err) {
 
+      if (currentRequest !== requestId.current) return;
       setError(err.message);
 
     } finally {
 
-      setLoading(false);
+      if (currentRequest === requestId.current) {
+        setLoading(false);
+      }
     }
   }
 
   useEffect(() => {
     loadActivity();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, search, category, fromDate, toDate, canView]);
 
 
   // ============================================
-  // SEARCH AND FILTER ACTIVITY
+  // FILTER AND PAGE CONTROLS
   // ============================================
 
-  const filteredActivities = activities.filter(activity => {
+  function changeCategory(value) {
+    setCategory(value);
+    setPage(1);
+  }
 
-    const matchesCategory =
-      category === "all" ||
-      activity.category === category;
+  function changeFromDate(value) {
+    setFromDate(value);
+    setPage(1);
+  }
 
-    const query = search.trim().toLowerCase();
+  function changeToDate(value) {
+    setToDate(value);
+    setPage(1);
+  }
 
-    const matchesSearch = [
+  function clearFilters() {
+    setSearchInput("");
+    setSearch("");
+    setCategory("all");
+    setFromDate("");
+    setToDate("");
+    setPage(1);
+  }
 
-      activity.description,
-      activity.action,
-      activity.actor?.email,
-      activity.organization?.name,
-      activity.organization?.displayName,
+  function goToPage(next, scrollToTop = false) {
 
-    ].some(value =>
-      String(value || "").toLowerCase().includes(query)
-    );
+    setPage(Math.min(Math.max(next, 1), pages));
 
-    return matchesCategory && matchesSearch;
-  });
-
+    if (scrollToTop) {
+      listTop.current?.scrollIntoView({ block: "start" });
+    }
+  }
 
   // Convert stored action identifiers into readable labels.
   function formatAction(action) {
@@ -91,12 +207,49 @@ function Activity() {
       .join(" ");
   }
 
+  function renderPagination(scrollToTop) {
+
+    if (total === 0) return null;
+
+    const first = (page - 1) * PAGE_SIZE + 1;
+    const last = Math.min(page * PAGE_SIZE, total);
+
+    return (
+      <nav className="management-pagination" aria-label="Activity pages">
+
+        <button
+          type="button"
+          onClick={() => goToPage(page - 1, scrollToTop)}
+          disabled={loading || page <= 1}
+        >
+          Previous
+        </button>
+
+        <span>
+          Page {page} of {pages}
+          <small>
+            {first}–{last} of {total.toLocaleString()} events
+          </small>
+        </span>
+
+        <button
+          type="button"
+          onClick={() => goToPage(page + 1, scrollToTop)}
+          disabled={loading || page >= pages}
+        >
+          Next
+        </button>
+
+      </nav>
+    );
+  }
+
 
   // ============================================
   // PAGE ACCESS CONTROL
   // ============================================
 
-  if (!hasPermission("activity:view")) {
+  if (!canView) {
 
     return (
       <div className="management-page">
@@ -120,7 +273,7 @@ function Activity() {
         <div>
           <h1>Activity History</h1>
           <p>
-            Review recent organization and system activity.
+            Review organization and system activity.
           </p>
         </div>
 
@@ -140,21 +293,23 @@ function Activity() {
       )}
 
 
-      {/* Activity search and category controls */}
-      <div className="management-toolbar">
+      {/* Activity search, category and date controls */}
+      <div className="management-toolbar management-activity-filters">
 
         <input
+          id="activity-search"
           type="search"
           aria-label="Search activity"
-          placeholder="Search activity..."
-          value={search}
-          onChange={event => setSearch(event.target.value)}
+          placeholder="Search activity, people or organizations..."
+          value={searchInput}
+          onChange={event => setSearchInput(event.target.value)}
         />
 
         <select
+          id="activity-category"
           aria-label="Activity category"
           value={category}
-          onChange={event => setCategory(event.target.value)}
+          onChange={event => changeCategory(event.target.value)}
         >
 
           <option value="all">All Activity</option>
@@ -169,27 +324,74 @@ function Activity() {
 
         </select>
 
+        <label className="management-date-field">
+          From
+          <input
+            id="activity-from"
+            type="date"
+            value={fromDate}
+            min="2000-01-01"
+            max={toDay ? toDate : "9999-12-31"}
+            onChange={event => changeFromDate(event.target.value)}
+          />
+        </label>
+
+        <label className="management-date-field">
+          To
+          <input
+            id="activity-to"
+            type="date"
+            value={toDate}
+            min={fromDay ? fromDate : "2000-01-01"}
+            max="9999-12-31"
+            onChange={event => changeToDate(event.target.value)}
+          />
+        </label>
+
+        {hasFilters && (
+          <button type="button" onClick={clearFilters}>
+            Clear filters
+          </button>
+        )}
+
       </div>
 
+      {(invalidFrom || invalidTo) && (
+        <div className="management-error" role="alert">
+          Enter a complete date with a 4-digit year, like 12/09/2026.
+        </div>
+      )}
 
-      {/* Recent activity records */}
-      <section className="management-panel">
+      {!invalidFrom && !invalidTo && invalidRange && (
+        <div className="management-error" role="alert">
+          The "From" date must be on or before the "To" date.
+        </div>
+      )}
 
-        <h2>Recent Events</h2>
+
+      {/* Activity records */}
+      <section className="management-panel" ref={listTop}>
+
+        <div className="management-panel-heading">
+          <h2>Events</h2>
+          {renderPagination(false)}
+        </div>
 
         {loading ? (
 
           <p>Loading activity...</p>
 
-        ) : filteredActivities.length === 0 ? (
+        ) : activities.length === 0 ? (
 
           <div className="management-empty">
-            No matching activity records.
+            {hasFilters
+              ? "No activity matches these filters."
+              : "No activity has been recorded yet."}
           </div>
 
         ) : (
 
-          filteredActivities.map(activity => (
+          activities.map(activity => (
 
             <article
               key={activity._id}
@@ -229,6 +431,12 @@ function Activity() {
 
           ))
 
+        )}
+
+        {!loading && activities.length > 0 && (
+          <div className="management-pagination-bottom">
+            {renderPagination(true)}
+          </div>
         )}
 
       </section>

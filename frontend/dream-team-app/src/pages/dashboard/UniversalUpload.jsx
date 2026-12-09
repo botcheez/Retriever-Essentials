@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
     UploadCloud,
     FileSpreadsheet,
     CheckCircle,
-    AlertCircle
+    AlertCircle,
+    X
 } from "lucide-react";
 
 import { get, upload } from "../../api";
@@ -24,7 +25,13 @@ const DATA_TYPES = [
 // Show a stored date (saved as midnight UTC) without shifting it a day
 function formatDate(value) {
 
-    return new Date(value).toLocaleDateString(undefined, {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return "an unknown date";
+    }
+
+    return date.toLocaleDateString(undefined, {
         timeZone: "UTC",
         month: "short",
         day: "numeric",
@@ -71,8 +78,13 @@ function UniversalUpload({ embedded = false }) {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
+    // Changing the key rebuilds the file picker, which clears it
+    const [inputKey, setInputKey] = useState(0);
+    const fileInputRef = useRef(null);
+
     // Earlier datasets whose dates overlap the selected file
     const [overlaps, setOverlaps] = useState([]);
+    const [overlapRange, setOverlapRange] = useState(null);
     const [overlapModalOpen, setOverlapModalOpen] = useState(false);
 
     // ============================================
@@ -122,6 +134,7 @@ function UniversalUpload({ embedded = false }) {
         setPreview(null);
         setColumns([]);
         setOverlaps([]);
+        setOverlapRange(null);
         setError("");
         setSuccess("");
         setFile(null);
@@ -133,6 +146,7 @@ function UniversalUpload({ embedded = false }) {
         if (!/\.(csv|xlsx)$/i.test(selected.name)) {
 
             setError("Please select a CSV or XLSX file");
+            setInputKey(key => key + 1);
 
             return;
         }
@@ -140,6 +154,7 @@ function UniversalUpload({ embedded = false }) {
         if (selected.size > 5 * 1024 * 1024) {
 
             setError("Files must not exceed 5 MB");
+            setInputKey(key => key + 1);
 
             return;
         }
@@ -149,6 +164,24 @@ function UniversalUpload({ embedded = false }) {
         setDisplayName(
             selected.name.replace(/\.(csv|xlsx)$/i, "")
         );
+    }
+
+    // Clear the selected file and everything built from it
+    function removeFile() {
+
+        setFile(null);
+        setPreview(null);
+        setColumns([]);
+        setOverlaps([]);
+        setOverlapRange(null);
+        setOverlapModalOpen(false);
+        setDisplayName("");
+        setDescription("");
+        setError("");
+        setSuccess("");
+        setInputKey(key => key + 1);
+
+        requestAnimationFrame(() => fileInputRef.current?.focus());
     }
 
     // ============================================
@@ -171,6 +204,7 @@ function UniversalUpload({ embedded = false }) {
         setSuccess("");
         setPreview(null);
         setOverlaps([]);
+        setOverlapRange(null);
 
         try {
 
@@ -187,6 +221,7 @@ function UniversalUpload({ embedded = false }) {
             setPreview(result);
             setColumns(result.columns || []);
             setOverlaps(result.overlaps || []);
+            setOverlapRange(result.dateRange || null);
 
         }
         catch (error) {
@@ -271,9 +306,11 @@ function UniversalUpload({ embedded = false }) {
             );
 
             setFile(null);
+            setInputKey(key => key + 1);
             setPreview(null);
             setColumns([]);
             setOverlaps([]);
+            setOverlapRange(null);
             setDisplayName("");
             setDescription("");
 
@@ -284,6 +321,7 @@ function UniversalUpload({ embedded = false }) {
             if (error.data?.code === "DATE_RANGE_OVERLAP") {
 
                 setOverlaps(error.data.overlaps || []);
+                setOverlapRange(error.data.dateRange || null);
                 setOverlapModalOpen(true);
 
                 return;
@@ -414,7 +452,8 @@ function UniversalUpload({ embedded = false }) {
                             </span>
 
                             <input
-                                key={file ? "selected" : "empty"}
+                                key={inputKey}
+                                ref={fileInputRef}
                                 type="file"
                                 accept=".csv,.xlsx"
                                 disabled={loading}
@@ -436,6 +475,17 @@ function UniversalUpload({ embedded = false }) {
                                         {(file.size / 1024).toFixed(1)} KB
                                     </p>
                                 </div>
+
+                                <button
+                                    type="button"
+                                    className="workspace-file-remove"
+                                    onClick={removeFile}
+                                    disabled={loading}
+                                    aria-label={`Remove ${file.name}`}
+                                    title="Remove file"
+                                >
+                                    <X size={18} />
+                                </button>
 
                             </div>
                         )}
@@ -476,12 +526,9 @@ function UniversalUpload({ embedded = false }) {
                                     <div className="workspace-alert warning">
                                         <AlertCircle size={18} />
                                         <span>
-                                            This file covers{" "}
-                                            {formatRange(
-                                                preview.dateRange.start,
-                                                preview.dateRange.end
-                                            )}
-                                            , which overlaps{" "}
+                                            {overlapRange
+                                                ? `This file covers ${formatRange(overlapRange.start, overlapRange.end)}, which overlaps `
+                                                : "This file overlaps "}
                                             {overlaps.length === 1
                                                 ? "an earlier upload"
                                                 : `${overlaps.length} earlier uploads`}
@@ -705,8 +752,8 @@ function UniversalUpload({ embedded = false }) {
                 <div className="overlap-dialog">
 
                     <p>
-                        {preview?.dateRange
-                            ? <>This file covers <strong>{formatRange(preview.dateRange.start, preview.dateRange.end)}</strong>. </>
+                        {overlapRange
+                            ? <>This file covers <strong>{formatRange(overlapRange.start, overlapRange.end)}</strong>. </>
                             : null}
                         You already uploaded data for these dates:
                     </p>
