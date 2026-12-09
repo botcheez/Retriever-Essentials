@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
     UploadCloud,
     FileSpreadsheet,
     CheckCircle,
-    AlertCircle
+    AlertCircle,
+    X
 } from "lucide-react";
 
 import { get, upload } from "../../api";
@@ -71,6 +72,10 @@ function UniversalUpload({ embedded = false }) {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
+    // Changing the key rebuilds the file picker, which clears it
+    const [inputKey, setInputKey] = useState(0);
+    const fileInputRef = useRef(null);
+
     // Earlier datasets whose dates overlap the selected file
     const [overlaps, setOverlaps] = useState([]);
     const [overlapModalOpen, setOverlapModalOpen] = useState(false);
@@ -133,6 +138,7 @@ function UniversalUpload({ embedded = false }) {
         if (!/\.(csv|xlsx)$/i.test(selected.name)) {
 
             setError("Please select a CSV or XLSX file");
+            setInputKey(key => key + 1);
 
             return;
         }
@@ -140,6 +146,7 @@ function UniversalUpload({ embedded = false }) {
         if (selected.size > 5 * 1024 * 1024) {
 
             setError("Files must not exceed 5 MB");
+            setInputKey(key => key + 1);
 
             return;
         }
@@ -149,6 +156,23 @@ function UniversalUpload({ embedded = false }) {
         setDisplayName(
             selected.name.replace(/\.(csv|xlsx)$/i, "")
         );
+    }
+
+    // Clear the selected file and everything built from it
+    function removeFile() {
+
+        setFile(null);
+        setPreview(null);
+        setColumns([]);
+        setOverlaps([]);
+        setOverlapModalOpen(false);
+        setDisplayName("");
+        setDescription("");
+        setError("");
+        setSuccess("");
+        setInputKey(key => key + 1);
+
+        requestAnimationFrame(() => fileInputRef.current?.focus());
     }
 
     // ============================================
@@ -271,6 +295,7 @@ function UniversalUpload({ embedded = false }) {
             );
 
             setFile(null);
+            setInputKey(key => key + 1);
             setPreview(null);
             setColumns([]);
             setOverlaps([]);
@@ -414,7 +439,8 @@ function UniversalUpload({ embedded = false }) {
                             </span>
 
                             <input
-                                key={file ? "selected" : "empty"}
+                                key={inputKey}
+                                ref={fileInputRef}
                                 type="file"
                                 accept=".csv,.xlsx"
                                 disabled={loading}
@@ -436,6 +462,17 @@ function UniversalUpload({ embedded = false }) {
                                         {(file.size / 1024).toFixed(1)} KB
                                     </p>
                                 </div>
+
+                                <button
+                                    type="button"
+                                    className="workspace-file-remove"
+                                    onClick={removeFile}
+                                    disabled={loading}
+                                    aria-label={`Remove ${file.name}`}
+                                    title="Remove file"
+                                >
+                                    <X size={18} />
+                                </button>
 
                             </div>
                         )}

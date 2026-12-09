@@ -1,8 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { FileSpreadsheet, X } from "lucide-react";
 import { upload, get } from "../../api";
 import Loading from "../../components/Loading";
 import ErrorMessage from "../../components/ErrorMessage";
 import Button from "../../components/Button";
+import "../../styles/Workspace.css";
 
 // Columns the backend requires (see backend/routes/dataRoutes.js).
 // Keep this list in sync with the backend if it changes.
@@ -29,6 +31,7 @@ function DashboardHome({ embedded = false }) {
 
   // Changing this key makes React rebuild the file input, which clears it.
   const [inputKey, setInputKey] = useState(0);
+  const fileInputRef = useRef(null);
 
   //upload history
   const [uploadHistory, setUploadHistory] = useState([]);
@@ -61,6 +64,16 @@ function DashboardHome({ embedded = false }) {
     setError("");
     setMissingColumns([]);
     setSuccess("");
+  }
+
+  // Clear the selected file so another one (or the same one, fixed) can be chosen
+  function removeFile() {
+    setFile(null);
+    setError("");
+    setMissingColumns([]);
+    setSuccess("");
+    setInputKey((k) => k + 1);
+    requestAnimationFrame(() => fileInputRef.current?.focus());
   }
 
   async function handleSubmit(e) {
@@ -117,11 +130,32 @@ function DashboardHome({ embedded = false }) {
       <form className="upload-form" onSubmit={handleSubmit}>
         <input
           key={inputKey}
+          ref={fileInputRef}
           type="file"
           accept={ALLOWED_EXTENSIONS.join(",")}
           onChange={handleFileChange}
           disabled={loading}
         />
+
+        {file && (
+          <div className="workspace-file">
+            <FileSpreadsheet size={22} />
+            <div>
+              <strong>{file.name}</strong>
+              <p>{(file.size / 1024).toFixed(1)} KB</p>
+            </div>
+            <button
+              type="button"
+              className="workspace-file-remove"
+              onClick={removeFile}
+              disabled={loading}
+              aria-label={`Remove ${file.name}`}
+              title="Remove file"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        )}
 
         <Button type="submit" disabled={loading}>
           Upload
