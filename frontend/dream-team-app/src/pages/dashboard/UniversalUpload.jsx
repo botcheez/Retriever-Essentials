@@ -25,7 +25,13 @@ const DATA_TYPES = [
 // Show a stored date (saved as midnight UTC) without shifting it a day
 function formatDate(value) {
 
-    return new Date(value).toLocaleDateString(undefined, {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return "an unknown date";
+    }
+
+    return date.toLocaleDateString(undefined, {
         timeZone: "UTC",
         month: "short",
         day: "numeric",
@@ -78,6 +84,7 @@ function UniversalUpload({ embedded = false }) {
 
     // Earlier datasets whose dates overlap the selected file
     const [overlaps, setOverlaps] = useState([]);
+    const [overlapRange, setOverlapRange] = useState(null);
     const [overlapModalOpen, setOverlapModalOpen] = useState(false);
 
     // ============================================
@@ -127,6 +134,7 @@ function UniversalUpload({ embedded = false }) {
         setPreview(null);
         setColumns([]);
         setOverlaps([]);
+        setOverlapRange(null);
         setError("");
         setSuccess("");
         setFile(null);
@@ -165,6 +173,7 @@ function UniversalUpload({ embedded = false }) {
         setPreview(null);
         setColumns([]);
         setOverlaps([]);
+        setOverlapRange(null);
         setOverlapModalOpen(false);
         setDisplayName("");
         setDescription("");
@@ -195,6 +204,7 @@ function UniversalUpload({ embedded = false }) {
         setSuccess("");
         setPreview(null);
         setOverlaps([]);
+        setOverlapRange(null);
 
         try {
 
@@ -211,6 +221,7 @@ function UniversalUpload({ embedded = false }) {
             setPreview(result);
             setColumns(result.columns || []);
             setOverlaps(result.overlaps || []);
+            setOverlapRange(result.dateRange || null);
 
         }
         catch (error) {
@@ -299,6 +310,7 @@ function UniversalUpload({ embedded = false }) {
             setPreview(null);
             setColumns([]);
             setOverlaps([]);
+            setOverlapRange(null);
             setDisplayName("");
             setDescription("");
 
@@ -309,6 +321,7 @@ function UniversalUpload({ embedded = false }) {
             if (error.data?.code === "DATE_RANGE_OVERLAP") {
 
                 setOverlaps(error.data.overlaps || []);
+                setOverlapRange(error.data.dateRange || null);
                 setOverlapModalOpen(true);
 
                 return;
@@ -513,12 +526,9 @@ function UniversalUpload({ embedded = false }) {
                                     <div className="workspace-alert warning">
                                         <AlertCircle size={18} />
                                         <span>
-                                            This file covers{" "}
-                                            {formatRange(
-                                                preview.dateRange.start,
-                                                preview.dateRange.end
-                                            )}
-                                            , which overlaps{" "}
+                                            {overlapRange
+                                                ? `This file covers ${formatRange(overlapRange.start, overlapRange.end)}, which overlaps `
+                                                : "This file overlaps "}
                                             {overlaps.length === 1
                                                 ? "an earlier upload"
                                                 : `${overlaps.length} earlier uploads`}
@@ -742,8 +752,8 @@ function UniversalUpload({ embedded = false }) {
                 <div className="overlap-dialog">
 
                     <p>
-                        {preview?.dateRange
-                            ? <>This file covers <strong>{formatRange(preview.dateRange.start, preview.dateRange.end)}</strong>. </>
+                        {overlapRange
+                            ? <>This file covers <strong>{formatRange(overlapRange.start, overlapRange.end)}</strong>. </>
                             : null}
                         You already uploaded data for these dates:
                     </p>

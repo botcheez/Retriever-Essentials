@@ -85,6 +85,70 @@
   min-width: 0;
 }
 
+/* Activity history: filters wrap on narrow screens */
+.management-activity-filters {
+  flex-wrap: wrap;
+}
+
+.management-activity-filters input[type="search"] {
+  flex: 1 1 260px;
+}
+
+.management-date-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--management-muted);
+}
+
+.management-toolbar .management-date-field input {
+  flex: none;
+  padding: 9px 10px;
+}
+
+.management-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.management-panel-heading h2 {
+  margin: 0;
+}
+
+.management-pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.management-pagination span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.management-pagination small {
+  font-weight: 400;
+  color: var(--management-muted);
+}
+
+.management-pagination-bottom {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--management-border);
+}
+
 .management-page input,
 .management-page select,
 .management-page textarea {
