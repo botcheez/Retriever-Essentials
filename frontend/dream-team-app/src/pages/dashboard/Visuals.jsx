@@ -34,6 +34,19 @@ const VISUALIZATION_OPTIONS = [
   },
 ];
 
+// True only for a complete, real YYYY-MM-DD date with a 4-digit year.
+// Date pickers can hold half-typed or 5+ digit years, which must be ignored.
+const isValidDay = (text) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text || "")) return false;
+  const [year, month, day] = text.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+};
+
 const Visuals = ({ embedded = false }) => {
   // STATE MANAGEMENT
   const [data, setData] = useState([]);
@@ -129,6 +142,19 @@ const Visuals = ({ embedded = false }) => {
     return ["All", ...Array.from(types).sort()];
   }, [data]);
 
+  // Only apply dates that are complete and in the right order.
+  // Valid YYYY-MM-DD strings all have the same length, so comparing
+  // them as text gives the same result as comparing the dates.
+  const validStartDate = isValidDay(startDate) ? startDate : "";
+  const validEndDate = isValidDay(endDate) ? endDate : "";
+  const startDateInvalid = startDate !== "" && !validStartDate;
+  const endDateInvalid = endDate !== "" && !validEndDate;
+  const dateOrderInvalid = Boolean(
+    validStartDate && validEndDate && validStartDate > validEndDate
+  );
+  const appliedStartDate = dateOrderInvalid ? "" : validStartDate;
+  const appliedEndDate = dateOrderInvalid ? "" : validEndDate;
+
   // ADVANCED FILTERING LOGIC (applies to metric cards, charts, and unit_code tables)
   const filteredData = useMemo(() => {
     return data.filter((item) => {
@@ -152,11 +178,11 @@ const Visuals = ({ embedded = false }) => {
       }
 
       // 4. Date Range Filter (inclusive)
-      if (startDate || endDate) {
+      if (appliedStartDate || appliedEndDate) {
         const recordDate = getNormalizedDateStr(item);
         if (!recordDate) return false;
-        if (startDate && recordDate < startDate) return false;
-        if (endDate && recordDate > endDate) return false;
+        if (appliedStartDate && recordDate < appliedStartDate) return false;
+        if (appliedEndDate && recordDate > appliedEndDate) return false;
       }
 
       // 5. Quantity Range Filter (inclusive)
@@ -175,8 +201,8 @@ const Visuals = ({ embedded = false }) => {
     searchTerm,
     selectedUnitCode,
     selectedActivityType,
-    startDate,
-    endDate,
+    appliedStartDate,
+    appliedEndDate,
     minQuantity,
     maxQuantity,
   ]);
@@ -186,8 +212,8 @@ const Visuals = ({ embedded = false }) => {
     searchTerm.trim() !== "",
     selectedUnitCode !== "All",
     selectedActivityType !== "All",
-    startDate !== "",
-    endDate !== "",
+    appliedStartDate !== "",
+    appliedEndDate !== "",
     minQuantity !== "",
     maxQuantity !== "",
   ].filter(Boolean).length;
@@ -1013,7 +1039,8 @@ const Visuals = ({ embedded = false }) => {
                 type="date"
                 aria-label="Start Date"
                 value={startDate}
-                max={endDate || undefined}
+                min="2000-01-01"
+                max={validEndDate || "9999-12-31"}
                 onChange={(e) => setStartDate(e.target.value)}
                 style={{ ...inputStyle, flex: 1, minWidth: 0 }}
               />
@@ -1022,11 +1049,22 @@ const Visuals = ({ embedded = false }) => {
                 type="date"
                 aria-label="End Date"
                 value={endDate}
-                min={startDate || undefined}
+                min={validStartDate || "2000-01-01"}
+                max="9999-12-31"
                 onChange={(e) => setEndDate(e.target.value)}
                 style={{ ...inputStyle, flex: 1, minWidth: 0 }}
               />
             </div>
+            {(startDateInvalid || endDateInvalid) && (
+              <p role="alert" style={dateErrorStyle}>
+                Enter a complete date with a 4-digit year, like 12/09/2026.
+              </p>
+            )}
+            {!startDateInvalid && !endDateInvalid && dateOrderInvalid && (
+              <p role="alert" style={dateErrorStyle}>
+                The start date must be on or before the end date.
+              </p>
+            )}
           </div>
 
           {/* Quantity Range */}
@@ -1154,6 +1192,12 @@ const Visuals = ({ embedded = false }) => {
 };
 
 // STYLES
+const dateErrorStyle = {
+  margin: "6px 0 0",
+  color: "#c40000",
+  fontSize: "12px",
+};
+
 const cardStyle = {
   flex: "1 1 200px",
   backgroundColor: "#ffffff",
